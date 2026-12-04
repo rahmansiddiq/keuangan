@@ -315,7 +315,7 @@ const gReady = () => !!(window.google && google.accounts && google.accounts.oaut
 function initGoogle() {
   if (!gReady() || !S.settings.clientId) return false;
   tokenClient = google.accounts.oauth2.initTokenClient({
-    client_id: S.settings.clientId, scope: SCOPE,
+    client_id: S.settings.clientId.trim(), scope: SCOPE,
     callback: async r => {
       if (r.error) { toast('Login dibatalkan'); pendingAfterToken = null; return; }
       token = r.access_token; tokenExp = Date.now() + (r.expires_in - 60) * 1000;
@@ -332,7 +332,8 @@ function withToken(fn, interactive) {
   if (!tokenClient && !initGoogle()) { if (interactive) toast('Isi Google Client ID dulu'); return; }
   if (!interactive) return; // tidak memunculkan popup diam-diam
   pendingAfterToken = fn;
-  tokenClient.requestAccessToken({ prompt: S.settings.user ? '' : 'consent', login_hint: S.settings.user?.email });
+  const o = { prompt: S.settings.user ? '' : 'consent' }; if (S.settings.user?.email) o.login_hint = S.settings.user.email;
+  tokenClient.requestAccessToken(o);
 }
 async function gFetch(url, opt = {}) {
   const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...(opt.headers||{}) } });
@@ -378,7 +379,7 @@ function scheduleBackup() {
 }
 function setSync(t) { $('#syncLbl').textContent = t; }
 
-$('#saveCid').onclick = () => { S.settings.clientId = $('#clientId').value.trim(); tokenClient = null; save(true); initGoogle(); renderMore(); toast('Client ID disimpan'); };
+$('#saveCid').onclick = () => { S.settings.clientId = $('#clientId').value.replace(/\s+/g,''); tokenClient = null; save(true); initGoogle(); renderMore(); toast('Client ID disimpan'); };
 $('#gLogin').onclick = () => withToken(() => { toast('Berhasil masuk'); backupNow(true); }, true);
 $('#gBackup').onclick = () => withToken(() => backupNow(), true);
 $('#gRestore').onclick = () => withToken(() => restoreNow(), true);
