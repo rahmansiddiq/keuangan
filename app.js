@@ -22,25 +22,52 @@ const parseAmt = s => Number(String(s).replace(/[^\d]/g,'')) || 0;
 
 /* ---------- data ---------- */
 function seed() {
-  const cat = (name, type, i) => ({ id: uid(), name, type, color: COLORS[i % COLORS.length] });
+  const cat = (name, type, i) => ({ id: `c-${type}-${i}`, name, type, color: COLORS[i % COLORS.length], upd: 0 });
   const outs = ['Makan & Belanja Dapur','Listrik','Air (PDAM)','Internet & Pulsa','Transportasi & BBM','Pendidikan Anak','Kesehatan','Cicilan','Rumah Tangga','Hiburan','Sedekah & Zakat','Lain-lain'];
   const ins = ['Gaji','Proyek / Fee','Bonus','Lain-lain'];
   return {
     version: 1,
     accounts: [
-      { id: uid(), name: 'Tunai', initial: 0 },
-      { id: uid(), name: 'Rekening Bank', initial: 0 },
-      { id: uid(), name: 'E-wallet', initial: 0 }
+      { id: 'a-tunai', name: 'Tunai', initial: 0, upd: 0 },
+      { id: 'a-bank', name: 'Rekening Bank', initial: 0, upd: 0 },
+      { id: 'a-ewallet', name: 'E-wallet', initial: 0, upd: 0 }
     ],
-    categories: [...outs.map((n,i)=>cat(n,'out',i)), ...ins.map((n,i)=>cat(n,'in',i+3))],
-    tx: [], budgets: {},
-    settings: { clientId: '', autoBackup: true, lastBackup: null, user: null },
+    categories: [...outs.map((n,i)=>cat(n,'out',i)), ...ins.map((n,i)=>({ ...cat(n,'in',i), color: COLORS[(i+3) % COLORS.length] }))],
+    tx: [], budgets: {}, budgetUpd: {}, deleted: {},
+    settings: { clientId: '', apiKey: '', fileId: '', role: '', autoBackup: true, lastBackup: null, user: null },
     updatedAt: Date.now()
   };
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { S = seed(); }
-S.settings = Object.assign({ clientId:'', autoBackup:true, lastBackup:null, user:null }, S.settings);
+S.settings = Object.assign({ clientId:'', apiKey:'', fileId:'', role:'', autoBackup:true, lastBackup:null, user:null }, S.settings);
+S.budgetUpd ||= {}; S.deleted ||= {};
+for (const k of ['accounts','categories','tx']) for (const x of S[k]) if (x.upd == null) x.upd = x.created || 1;
+const me = () => S.settings.user?.email || '';
+const meName = () => (S.settings.user?.given_name || S.settings.user?.name || '').split(' ')[0];
+const stamp = o => { o.upd = Date.now(); return o; };
+const tomb = id => { S.deleted[id] = Date.now(); };
+
+/* ---------- penggabungan dua buku kas (per item, yang terbaru menang) ---------- */
+const DATA_KEYS = ['accounts','categories','tx','budgets','budgetUpd','deleted'];
+function mergeData(a, b) {
+  const out = {}, del = { ...(a.deleted||{}) };
+  for (const [k, v] of Object.entries(b.deleted||{})) del[k] = Math.max(del[k]||0, v);
+  for (const k of ['accounts','categories','tx']) {
+    const m = new Map();
+    for (const x of [...(a[k]||[]), ...(b[k]||[])]) { const o = m.get(x.id); if (!o || (x.upd||0) > (o.upd||0)) m.set(x.id, x); }
+    out[k] = [...m.values()].filter(x => !(del[x.id] >= (x.upd||0))).sort((x,y) => x.id < y.id ? -1 : 1);
+  }
+  out.budgets = {}; out.budgetUpd = {};
+  for (const id of new Set([...Object.keys(a.budgets||{}), ...Object.keys(b.budgets||{})])) {
+    const ua = a.budgetUpd?.[id]||0, ub = b.budgetUpd?.[id]||0, src = ub > ua ? b : a;
+    if (src.budgets?.[id] != null) out.budgets[id] = src.budgets[id];
+    out.budgetUpd[id] = Math.max(ua, ub);
+  }
+  out.deleted = del;
+  return out;
+}
+const dataStr = o => JSON.stringify(DATA_KEYS.map(k => o[k] || null));
 function save(skipBackup) {
   S.updatedAt = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Gagal menyimpan: memori penuh'); }
@@ -96,7 +123,7 @@ $('#avatarBtn').onclick = () => go('more');
 function txRow(t) {
   const c = cat(t.categoryId), a = acc(t.accountId), to = acc(t.toAccountId);
   const name = t.type === 'tf' ? 'Transfer' : (c ? c.name : 'Tanpa kategori');
-  const sub = t.type === 'tf' ? `${a?.name||'?'} → ${to?.name||'?'}` : (a?.name||'') + (t.note ? ' · ' + t.note : '');
+  const sub = (t.type === 'tf' ? `${a?.name||'?'} → ${to?.name||'?'}` : (a?.name||'') + (t.note ? ' · ' + t.note : '')) + (S.settings.fileId && t.by && t.by !== me() && t.byName ? ' · oleh ' + t.byName : '');
   const col = t.type === 'tf' ? '#6c8ebf' : (c?.color || '#7d8a99');
   const sign = t.type === 'in' ? '+' : t.type === 'out' ? '−' : '';
   return `<div class="tx" data-id="${esc(t.id)}"><div class="ic" style="background:${esc(col)}">${esc(name.slice(0,1).toUpperCase())}</div>
@@ -166,16 +193,24 @@ function renderBud() {
 }
 document.addEventListener('change', e => {
   const i = e.target.closest('[data-bud]'); if (!i) return;
-  const v = parseAmt(i.value); if (v) S.budgets[i.dataset.bud] = v; else delete S.budgets[i.dataset.bud];
+  const v = parseAmt(i.value); S.budgets[i.dataset.bud] = v; S.budgetUpd[i.dataset.bud] = Date.now();
   save(); renderBud();
 });
 
 function renderMore() {
   const u = S.settings.user, g = gReady();
   $('#gState').innerHTML = u
-    ? `<div class="row"><b>${esc(u.name||u.email)}</b><span class="muted">${esc(u.email||'')}</span></div><div class="muted">Backup terakhir: ${S.settings.lastBackup ? esc(new Date(S.settings.lastBackup).toLocaleString('id-ID')) : 'belum pernah'}</div>`
-    : `<p class="muted" style="margin:0">Masuk dengan akun Google untuk menyimpan backup di Google Drive Anda dan memindahkan data ke HP lain.${S.settings.clientId ? '' : ' Isi Google Client ID di bawah terlebih dahulu.'}</p>`;
-  $('#gLogin').hidden = !!u; $('#gLogout').hidden = !u; $('#gBackup').hidden = !u; $('#gRestore').hidden = !u;
+    ? `<div class="row"><b>${esc(u.name||u.email)}</b><span class="muted">${esc(u.email||'')}</span></div><div class="muted">Sinkron terakhir: ${S.settings.lastBackup > 1 ? esc(new Date(S.settings.lastBackup).toLocaleString('id-ID')) : 'belum pernah'}</div>`
+    : S.settings.role === 'member' ? `<p style="margin:0"><b>Undangan dari ${esc(S.settings.inviter || 'pasangan')}.</b> <span class="muted">Ketuk Masuk dengan Google memakai email yang diundang. Jika diminta, pilih file KeuanganRumah_backup.json.</span></p>`
+    : `<p class="muted" style="margin:0">Masuk dengan akun Google untuk menyimpan buku kas di Google Drive dan berbagi dengan pasangan.${S.settings.clientId ? '' : ' Isi Google Client ID di bawah terlebih dahulu.'}</p>`;
+  $('#gLogin').hidden = !!u; $('#gLogout').hidden = !u; $('#gBackup').hidden = !u;
+  const owner = S.settings.role !== 'member', shared = owner && (S.settings.partners||[]).length;
+  $('#shareCard').hidden = !u;
+  $('#shareOwner').hidden = !owner; $('#shareMember').hidden = owner;
+  $('#shareMember').innerHTML = `<p style="margin:0">Anda tergabung di buku kas bersama ${esc(S.settings.inviter ? 'milik ' + S.settings.inviter : '')}. Catatan dari kedua HP digabung otomatis.</p>`;
+  $('#partnerList').innerHTML = (S.settings.partners||[]).map(e => `<div class="mrow"><span>${esc(e)}</span><span class="muted">bisa mengedit</span></div>`).join('');
+  $('#invBox').hidden = !shared; if (shared) $('#invLink').value = inviteLink();
+  $('#apiKey').value = S.settings.apiKey || '';
   $('#gLogin').disabled = !S.settings.clientId || (!g && !useRedirect());
   $('#autoBk').checked = !!S.settings.autoBackup;
   $('#clientId').value = S.settings.clientId;
@@ -228,14 +263,15 @@ function openTx(t) {
     if (type !== 'tf' && !catId) { toast('Pilih kategori'); return; }
     if (type === 'tf' && $('#fAcc').value === $('#fTo').value) { toast('Dompet asal dan tujuan harus berbeda'); return; }
     const rec = { id: ed ? t.id : uid(), created: ed ? t.created : Date.now(), type, amount, date: $('#fDate').value || today(),
-      accountId: $('#fAcc').value, toAccountId: type==='tf' ? $('#fTo').value : null, categoryId: type==='tf' ? null : catId, note: $('#fNote').value.trim() };
+      accountId: $('#fAcc').value, toAccountId: type==='tf' ? $('#fTo').value : null, categoryId: type==='tf' ? null : catId, note: $('#fNote').value.trim(),
+      by: ed ? (t.by || me()) : me(), byName: ed ? (t.byName || meName()) : meName(), upd: Date.now() };
     if (ed) S.tx[S.tx.findIndex(x => x.id === t.id)] = rec; else S.tx.push(rec);
     save(); closeSheet(); render(); toast(ed ? 'Transaksi diperbarui' : 'Transaksi tersimpan');
   };
   if (ed) $('#del').onclick = () => {
     const i = S.tx.findIndex(x => x.id === t.id), old = S.tx[i];
-    S.tx.splice(i,1); save(); closeSheet(); render();
-    toast('Transaksi dihapus', () => { S.tx.push(old); save(); render(); });
+    S.tx.splice(i,1); tomb(old.id); save(); closeSheet(); render();
+    toast('Transaksi dihapus', () => { delete S.deleted[old.id]; S.tx.push(stamp(old)); save(); render(); });
   };
 }
 
@@ -248,12 +284,12 @@ function openAcc(a) {
     <div class="row" style="margin-top:16px">${ed?'<button class="btn danger" id="del">Hapus</button>':''}<span class="sp"></span><button class="btn" id="cancel">Batal</button><button class="btn pri" id="ok">Simpan</button></div>`);
   $('#cancel').onclick = closeSheet;
   $('#ok').onclick = () => { const n = $('#aN').value.trim(); if (!n) return toast('Isi nama dompet');
-    if (ed) Object.assign(a, { name:n, initial:parseAmt($('#aI').value) }); else S.accounts.push({ id:uid(), name:n, initial:parseAmt($('#aI').value) });
+    if (ed) stamp(Object.assign(a, { name:n, initial:parseAmt($('#aI').value) })); else S.accounts.push(stamp({ id:uid(), name:n, initial:parseAmt($('#aI').value) }));
     save(); closeSheet(); render(); };
   if (ed) $('#del').onclick = () => {
     if (S.tx.some(t => t.accountId === a.id || t.toAccountId === a.id)) return toast('Dompet masih dipakai transaksi');
     if (S.accounts.length < 2) return toast('Minimal harus ada satu dompet');
-    S.accounts = S.accounts.filter(x => x.id !== a.id); save(); closeSheet(); render(); };
+    S.accounts = S.accounts.filter(x => x.id !== a.id); tomb(a.id); save(); closeSheet(); render(); };
 }
 function openCat(c) {
   const ed = !!c; c = c || { name:'', type:'out', color: COLORS[S.categories.length % COLORS.length] };
@@ -266,11 +302,11 @@ function openCat(c) {
   $('#cC').onclick = e => { const b = e.target.closest('[data-col]'); if (!b) return; col = b.dataset.col; $$('#cC .chip').forEach(x => x.style.outline = x.dataset.col===col ? '3px solid var(--ink)' : ''); };
   $('#cancel').onclick = closeSheet;
   $('#ok').onclick = () => { const n = $('#cN').value.trim(); if (!n) return toast('Isi nama kategori');
-    if (ed) Object.assign(c, { name:n, type:$('#cT').value, color:col }); else S.categories.push({ id:uid(), name:n, type:$('#cT').value, color:col });
+    if (ed) stamp(Object.assign(c, { name:n, type:$('#cT').value, color:col })); else S.categories.push(stamp({ id:uid(), name:n, type:$('#cT').value, color:col }));
     save(); closeSheet(); render(); };
   if (ed) $('#del').onclick = () => {
     if (S.tx.some(t => t.categoryId === c.id)) return toast('Kategori masih dipakai transaksi');
-    S.categories = S.categories.filter(x => x.id !== c.id); delete S.budgets[c.id]; save(); closeSheet(); render(); };
+    S.categories = S.categories.filter(x => x.id !== c.id); tomb(c.id); save(); closeSheet(); render(); };
 }
 $('#addAcc').onclick = () => openAcc();
 $('#addCat').onclick = () => openCat();
@@ -290,22 +326,21 @@ $('#expCsv').onclick = () => {
   const rows = [['Tanggal','Jenis','Kategori','Dompet','Ke Dompet','Jumlah','Catatan']].concat(sorted().map(t => [t.date, {in:'Pemasukan',out:'Pengeluaran',tf:'Transfer'}[t.type], cat(t.categoryId)?.name||'', acc(t.accountId)?.name||'', acc(t.toAccountId)?.name||'', t.amount, t.note||'']));
   download(`keuangan-rumah-${today()}.csv`, '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n'), 'text/csv');
 };
-const exportable = () => { const c = JSON.parse(JSON.stringify(S)); c.settings = { autoBackup: S.settings.autoBackup }; return c; };
+const exportable = () => { const c = { version: 2, app: 'KeuanganRumah' }; for (const k of DATA_KEYS) c[k] = S[k]; return JSON.parse(JSON.stringify(c)); };
 $('#expJson').onclick = () => download(`keuangan-rumah-${today()}.json`, JSON.stringify(exportable(), null, 1), 'application/json');
-function applyData(d) {
-  if (!d || !Array.isArray(d.tx) || !Array.isArray(d.accounts)) throw new Error('Format file tidak dikenali');
-  const keep = S.settings; S = Object.assign(seed(), d); S.settings = Object.assign({}, keep, { autoBackup: d.settings?.autoBackup ?? keep.autoBackup });
-}
+function checkData(d) { if (!d || !Array.isArray(d.tx) || !Array.isArray(d.accounts)) throw new Error('Format file tidak dikenali'); return d; }
+function applyMerge(d) { Object.assign(S, mergeData(S, checkData(d))); }
+function applyReplace(d) { checkData(d); const z = seed(); for (const k of DATA_KEYS) S[k] = d[k] ?? z[k]; }
 $('#impJson').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  try { const old = JSON.stringify(S); applyData(JSON.parse(await f.text())); save(); render();
-    toast(`Import selesai: ${S.tx.length} transaksi`, () => { S = JSON.parse(old); save(); render(); });
+  try { const old = JSON.stringify(S); applyMerge(JSON.parse(await f.text())); save(); render();
+    toast(`Import digabung: ${S.tx.length} transaksi`, () => { S = JSON.parse(old); save(); render(); });
   } catch (err) { toast('Gagal import: ' + err.message); }
   e.target.value = '';
 };
 $('#wipe').onclick = () => {
-  const old = JSON.stringify(S), keep = S.settings; S = seed(); S.settings = keep; save(true); render();
-  toast('Semua data dihapus', () => { S = JSON.parse(old); save(true); render(); });
+  const old = JSON.stringify(S), keep = S.settings; S = seed(); S.settings = { ...keep, fileId: '', role: '' }; save(true); render();
+  toast('Data di HP ini direset dan dilepas dari buku kas bersama', () => { S = JSON.parse(old); save(true); render(); });
 };
 
 /* ---------- Google login + Drive ---------- */
@@ -316,7 +351,7 @@ const gReady = () => !!(window.google && google.accounts && google.accounts.oaut
 // Di Android / aplikasi terpasang, popup Google tidak bisa kembali ke aplikasi → pakai redirect
 const useRedirect = () => /Android|iPhone|iPad/i.test(navigator.userAgent) || matchMedia('(display-mode: standalone)').matches;
 const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
-const ACTIONS = { login: () => { toast('Berhasil masuk'); backupNow(true); }, backup: () => backupNow(), restore: () => restoreNow() };
+const ACTIONS = { login: () => syncNow(false, 'Berhasil masuk'), sync: () => syncNow(), join: () => syncNow(false, 'Bergabung ke buku kas bersama'), share: () => shareNow() };
 async function gotToken(accessToken, expiresIn) {
   token = accessToken; tokenExp = Date.now() + (Number(expiresIn || 3600) - 60) * 1000;
   try { localStorage.setItem(TOKKEY, JSON.stringify({ v: token, exp: tokenExp })); } catch {}
@@ -366,7 +401,7 @@ function handleRedirect() {
 async function gFetch(url, opt = {}) {
   const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...(opt.headers||{}) } });
   if (r.status === 401) { token = null; localStorage.removeItem(TOKKEY); throw new Error('Sesi Google habis, silakan masuk lagi'); }
-  if (!r.ok) throw new Error('Drive: ' + r.status + ' ' + (await r.text()).slice(0,120));
+  if (!r.ok) { const e = new Error('Drive: ' + r.status + ' ' + (await r.text()).slice(0,120)); e.status = r.status; throw e; }
   return r;
 }
 async function findBackup() {
@@ -375,55 +410,130 @@ async function findBackup() {
   return j.files?.[0];
 }
 let busy = false;
-async function backupNow(quiet) {
-  if (busy) return; busy = true; setSync('Menyimpan ke Drive…');
-  try {
-    const body = JSON.stringify(exportable()), f = await findBackup();
-    if (f) await gFetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body });
-    else {
-      const b = 'kr' + uid(), meta = JSON.stringify({ name: BACKUP_NAME, mimeType: 'application/json' });
-      await gFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method:'POST', headers:{'Content-Type':`multipart/related; boundary=${b}`},
-        body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--` });
-    }
-    S.settings.lastBackup = Date.now(); save(true); setSync('Tersimpan di Drive'); renderMore();
-    if (!quiet) toast('Backup tersimpan di Google Drive');
-  } catch (e) { setSync('Backup gagal'); toast(e.message); }
-  busy = false;
+const DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+async function uploadBook(id, body) {
+  if (id) { await gFetch(`${UPLOAD}/${id}?uploadType=media`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body }); return id; }
+  const b = 'kr' + uid(), meta = JSON.stringify({ name: BACKUP_NAME, mimeType: 'application/json', description: 'Buku kas bersama aplikasi Keuangan Rumah' });
+  const r = await gFetch(`${UPLOAD}?uploadType=multipart&fields=id`, { method:'POST', headers:{'Content-Type':`multipart/related; boundary=${b}`},
+    body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--` });
+  return (await r.json()).id;
 }
-async function restoreNow() {
-  setSync('Mengambil dari Drive…');
+async function readBook(id) { return (await gFetch(`${DRIVE}/${id}?alt=media`)).json(); }
+
+/* Sinkron: ambil buku kas di Drive → gabung dengan data HP → unggah hasil gabungan */
+async function syncNow(quiet, okMsg) {
+  if (busy) return; busy = true; setSync('Menyinkronkan…');
   try {
-    const f = await findBackup(); if (!f) { toast('Belum ada backup di Drive'); setSync(''); return; }
-    const d = await (await gFetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json();
-    const old = JSON.stringify(S); applyData(d); save(true); render(); setSync('');
-    toast(`Dipulihkan: ${S.tx.length} transaksi (${new Date(f.modifiedTime).toLocaleString('id-ID')})`, () => { S = JSON.parse(old); save(true); render(); });
-  } catch (e) { setSync(''); toast(e.message); }
+    if (!S.settings.user) { S.settings.user = await (await gFetch('https://www.googleapis.com/oauth2/v3/userinfo')).json(); save(true); }
+    let id = S.settings.fileId, remote = null;
+    if (!id && S.settings.role !== 'member') id = (await findBackup())?.id || '';
+    if (id) {
+      try { remote = await readBook(id); }
+      catch (e) {
+        if (e.status !== 403 && e.status !== 404) throw e;
+        if (S.settings.role === 'member') {          // belum diberi akses lewat Picker
+          setSync('Pilih file buku kas…');
+          const picked = await pickFile(id);
+          if (!picked) { setSync(''); toast('Pilih file KeuanganRumah_backup.json untuk bergabung'); busy = false; return; }
+          id = picked; remote = await readBook(id);
+        } else id = '';                              // file pemilik terhapus → buat baru
+      }
+    }
+    if (remote) {
+      checkData(remote);
+      const firstJoin = S.settings.role === 'member' && S.settings.joined !== id && !S.tx.length; // HP baru tanpa catatan → ambil buku kas apa adanya
+      if (firstJoin) applyReplace(remote); else applyMerge(remote);
+    }
+    if (!remote || dataStr(S) !== dataStr(mergeData(remote, remote))) id = await uploadBook(id, JSON.stringify(exportable()));
+    S.settings.fileId = id; S.settings.lastBackup = Date.now(); if (S.settings.role === 'member') S.settings.joined = id;
+    save(true); render(); setSync('Tersinkron');
+    if (!quiet) toast(okMsg || 'Tersinkron dengan Google Drive');
+  } catch (e) { setSync('Sinkron gagal'); if (!quiet || !/Sesi Google habis/.test(e.message)) toast(e.message); }
+  busy = false;
 }
 let bkT;
 function scheduleBackup() {
   if (!S.settings.user) return;
-  setSync('Perubahan belum di-backup');
-  clearTimeout(bkT); bkT = setTimeout(() => { if (token && tokenExp > Date.now() && navigator.onLine) backupNow(true); }, 4000);
+  setSync('Belum tersinkron');
+  clearTimeout(bkT); bkT = setTimeout(autoSync, 4000);
+}
+function autoSync() { if (S.settings.user && token && tokenExp > Date.now() && navigator.onLine && !document.hidden) syncNow(true); }
+
+/* Berbagi: beri akses edit ke email pasangan + buat link undangan */
+async function shareNow() {
+  const email = $('#shareEmail').value.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Isi email pasangan dengan benar');
+  if (!S.settings.apiKey) return toast('Isi Google API Key dulu (lihat panduan)');
+  if (!S.settings.fileId) await syncNow(true);
+  if (!S.settings.fileId) return toast('Belum bisa membuat buku kas di Drive');
+  try {
+    await gFetch(`${DRIVE}/${S.settings.fileId}/permissions?sendNotificationEmail=true&emailMessage=${encodeURIComponent('Buku kas Keuangan Rumah kita. Buka link undangan dari ' + (meName() || 'saya') + ' di HP untuk bergabung.')}`,
+      { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ role:'writer', type:'user', emailAddress: email }) });
+    S.settings.role = 'owner'; S.settings.partners = [...new Set([...(S.settings.partners||[]), email])]; save(true); renderMore();
+    toast('Akses diberikan ke ' + email + '. Kirim link undangan ke HP-nya.');
+  } catch (e) { toast(e.message); }
+}
+const b64u = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))));
+const inviteLink = () => redirectUri() + '#join=' + b64u({ c: S.settings.clientId, k: S.settings.apiKey, f: S.settings.fileId, n: meName() });
+function handleJoin() {
+  const m = location.hash.match(/^#join=([\w-]+)/); if (!m) return false;
+  history.replaceState(null, '', location.pathname + '#more');
+  try {
+    const d = unb64u(m[1]); if (!d.c || !d.f) throw 0;
+    Object.assign(S.settings, { clientId: d.c, apiKey: d.k || S.settings.apiKey, fileId: d.f, role: 'member', inviter: d.n || '' });
+    tokenClient = null; save(true); renderMore();
+    toast('Undangan dari ' + (d.n || 'pasangan') + ' diterima. Ketuk "Masuk dengan Google" untuk bergabung.');
+  } catch { toast('Link undangan tidak valid'); }
+  return true;
+}
+
+/* Google Picker: memberi aplikasi akses ke file yang dibagikan pasangan (izin drive.file) */
+let pickerLoad;
+function loadPicker() {
+  return pickerLoad ||= new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = 'https://apis.google.com/js/api.js';
+    sc.onload = () => gapi.load('picker', { callback: res, onerror: rej }); sc.onerror = () => { pickerLoad = null; rej(new Error('Google Picker gagal dimuat')); };
+    document.head.appendChild(sc);
+  });
+}
+async function pickFile(fileId) {
+  if (!S.settings.apiKey) throw new Error('API Key belum diisi. Minta link undangan baru.');
+  await loadPicker();
+  return new Promise(res => {
+    const P = google.picker, view = new P.DocsView(P.ViewId.DOCS).setMode(P.DocsViewMode.LIST).setIncludeFolders(false);
+    if (fileId && view.setFileIds) view.setFileIds(fileId); else view.setQuery(BACKUP_NAME);
+    new P.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(S.settings.apiKey).setAppId(S.settings.clientId.split('-')[0])
+      .setTitle('Pilih buku kas bersama (KeuanganRumah_backup.json)').setSize(Math.min(innerWidth - 20, 1051), Math.min(innerHeight - 40, 650))
+      .setCallback(d => { if (d.action === P.Action.PICKED) res(d.docs[0].id); else if (d.action === P.Action.CANCEL) res(null); })
+      .build().setVisible(true);
+  });
 }
 function setSync(t) { $('#syncLbl').textContent = t; }
 
-$('#saveCid').onclick = () => { S.settings.clientId = $('#clientId').value.replace(/\s+/g,''); tokenClient = null; save(true); initGoogle(); renderMore(); toast('Client ID disimpan'); };
+$('#saveCid').onclick = () => { S.settings.clientId = $('#clientId').value.replace(/\s+/g,''); S.settings.apiKey = $('#apiKey').value.replace(/\s+/g,''); tokenClient = null; save(true); initGoogle(); renderMore(); toast('Pengaturan Google disimpan'); };
 $('#gLogin').onclick = () => withToken('login', true);
-$('#gBackup').onclick = () => withToken('backup', true);
-$('#gRestore').onclick = () => withToken('restore', true);
+$('#gBackup').onclick = () => withToken('sync', true);
+$('#shareBtn').onclick = () => withToken('share', true);
+$('#copyInv').onclick = async () => { try { await navigator.clipboard.writeText(inviteLink()); toast('Link undangan disalin'); } catch { $('#invLink').select(); toast('Salin link secara manual'); } };
+$('#sendInv').onclick = async () => { const url = inviteLink(); if (navigator.share) { try { await navigator.share({ title: 'Undangan Keuangan Rumah', text: 'Gabung ke buku kas Keuangan Rumah kita:', url }); } catch {} } else { location.href = 'https://wa.me/?text=' + encodeURIComponent('Gabung ke buku kas Keuangan Rumah kita: ' + url); } };
 $('#gLogout').onclick = () => {
   if (token && gReady()) google.accounts.oauth2.revoke(token, () => {});
   token = null; localStorage.removeItem(TOKKEY); S.settings.user = null; save(true); renderMore(); setSync(''); toast('Keluar dari akun Google. Data di HP tetap ada.');
 };
 $('#autoBk').onchange = e => { S.settings.autoBackup = e.target.checked; save(true); };
-window.addEventListener('online', () => { if (S.settings.user && S.settings.lastBackup < S.updatedAt) scheduleBackup(); });
+window.addEventListener('online', autoSync);
+document.addEventListener('visibilitychange', autoSync);
+setInterval(autoSync, 60000);
 // tunggu skrip Google termuat
 let tries = 0; const gi = setInterval(() => { if (gReady() || ++tries > 40) { clearInterval(gi); initGoogle(); renderMore(); } }, 250);
 
 /* ---------- mulai ---------- */
 render();
+handleJoin();
 const wasRedirect = handleRedirect();
+if (!wasRedirect) setTimeout(autoSync, 800);
 const h = location.hash.slice(1); if (TITLES[h]) go(h);
-if (S.settings.user && S.settings.lastBackup < S.updatedAt) setSync('Perubahan belum di-backup');
+if (S.settings.user && S.settings.lastBackup < S.updatedAt) setSync('Belum tersinkron');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

@@ -145,22 +145,40 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhe
 .mrow span{flex:1}
 </style>
 <section class="view set" id="v-more">
-  <h2>Akun Google &amp; Backup Drive</h2>
+  <h2>Akun Google &amp; Sinkron</h2>
   <div class="card" id="gCard">
     <div id="gState"></div>
     <div class="row" style="margin-top:12px">
       <button class="btn pri" id="gLogin">Masuk dengan Google</button>
-      <button class="btn" id="gBackup">Backup sekarang</button>
-      <button class="btn" id="gRestore">Pulihkan dari Drive</button>
+      <button class="btn" id="gBackup">Sinkronkan sekarang</button>
       <button class="btn danger" id="gLogout">Keluar</button>
     </div>
-    <label class="switch"><input type="checkbox" id="autoBk"> Backup otomatis ke Drive setiap ada perubahan</label>
+    <label class="switch"><input type="checkbox" id="autoBk"> Sinkron otomatis setiap ada perubahan</label>
+  </div>
+  <div class="card" id="shareCard" hidden>
+    <h3>Buku kas bersama</h3>
+    <div id="shareOwner">
+      <p class="muted">Bagikan buku kas ini ke email pasangan. Catatan dari kedua HP digabung per transaksi, tidak saling menimpa.</p>
+      <div id="partnerList"></div>
+      <label for="shareEmail">Email Google pasangan</label>
+      <input type="text" id="shareEmail" inputmode="email" autocomplete="email" placeholder="nama@gmail.com">
+      <div class="row" style="margin-top:10px"><button class="btn pri" id="shareBtn">Beri akses</button></div>
+      <div id="invBox" hidden>
+        <label for="invLink">Link undangan untuk dibuka di HP pasangan</label>
+        <input type="text" id="invLink" readonly>
+        <div class="row" style="margin-top:10px"><button class="btn pri" id="sendInv">Kirim lewat WhatsApp</button><button class="btn" id="copyInv">Salin link</button></div>
+      </div>
+    </div>
+    <div id="shareMember" hidden></div>
   </div>
   <div class="card">
-    <h3>Google Client ID</h3>
-    <p class="muted">Diperlukan sekali saja agar tombol login berfungsi. Ikuti langkah di bawah.</p>
+    <h3>Pengaturan Google</h3>
+    <p class="muted">Diisi sekali di HP pemilik. HP pasangan mendapatkannya otomatis dari link undangan.</p>
+    <label for="clientId">Client ID</label>
     <input type="text" id="clientId" placeholder="xxxxxxxx.apps.googleusercontent.com" autocomplete="off">
-    <div class="row" style="margin-top:10px"><button class="btn pri" id="saveCid">Simpan Client ID</button></div>
+    <label for="apiKey">API Key (untuk berbagi dengan pasangan)</label>
+    <input type="text" id="apiKey" placeholder="AIza..." autocomplete="off">
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="saveCid">Simpan</button></div>
     <details style="margin-top:12px"><summary>Cara mendapatkan Client ID (± 5 menit)</summary>
       <ol class="guide">
         <li>Buka <code>console.cloud.google.com</code>, buat project baru, misalnya "Keuangan Rumah".</li>
@@ -170,6 +188,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhe
         <li>Di <b>Authorized JavaScript origins</b> masukkan alamat tempat aplikasi ini di-hosting, misalnya <code>https://namaanda.github.io</code>.</li>
         <li>Salin Client ID dan tempel di kolom di atas.</li>
       </ol>
+      <p><b>API Key untuk berbagi:</b> aktifkan <b>Google Picker API</b> di Library, lalu Credentials → Create credentials → <b>API key</b>. Batasi: Website <code>https://rahmansiddiq.github.io/*</code> dan API <b>Google Picker API</b>.</p>
       <p class="muted">Aplikasi hanya meminta izin <code>drive.file</code>, jadi ia hanya bisa melihat file backup yang dibuatnya sendiri, bukan isi Drive Anda yang lain.</p>
     </details>
   </div>
@@ -185,9 +204,9 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhe
       <button class="btn" id="expCsv">Export CSV (Excel)</button>
       <button class="btn" id="expJson">Export JSON</button>
       <label class="btn" style="display:inline-flex;align-items:center">Import JSON<input type="file" id="impJson" accept=".json,application/json" hidden></label>
-      <button class="btn danger" id="wipe">Hapus semua data</button>
+      <button class="btn danger" id="wipe">Reset data di HP ini</button>
     </div>
-    <p class="muted" style="margin-top:10px">Data tersimpan di HP ini dan tetap bisa dipakai tanpa internet.</p>
+    <p class="muted" style="margin-top:10px">Data tersimpan di HP ini dan tetap bisa dipakai tanpa internet. Import JSON digabung dengan data yang ada.</p>
   </div>
 </section>
 </main>
