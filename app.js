@@ -176,7 +176,7 @@ function renderMore() {
     ? `<div class="row"><b>${esc(u.name||u.email)}</b><span class="muted">${esc(u.email||'')}</span></div><div class="muted">Backup terakhir: ${S.settings.lastBackup ? esc(new Date(S.settings.lastBackup).toLocaleString('id-ID')) : 'belum pernah'}</div>`
     : `<p class="muted" style="margin:0">Masuk dengan akun Google untuk menyimpan backup di Google Drive Anda dan memindahkan data ke HP lain.${S.settings.clientId ? '' : ' Isi Google Client ID di bawah terlebih dahulu.'}</p>`;
   $('#gLogin').hidden = !!u; $('#gLogout').hidden = !u; $('#gBackup').hidden = !u; $('#gRestore').hidden = !u;
-  $('#gLogin').disabled = !S.settings.clientId || !g;
+  $('#gLogin').disabled = !S.settings.clientId || (!g && !useRedirect());
   $('#autoBk').checked = !!S.settings.autoBackup;
   $('#clientId').value = S.settings.clientId;
   const av = $('#avatarBtn');
@@ -310,34 +310,62 @@ $('#wipe').onclick = () => {
 
 /* ---------- Google login + Drive ---------- */
 let token = null, tokenExp = 0, tokenClient = null, pendingAfterToken = null;
-try { const t = JSON.parse(sessionStorage.getItem('kr.tok')); if (t && t.exp > Date.now()) { token = t.v; tokenExp = t.exp; } } catch {}
+const TOKKEY = 'kr.tok';
+try { const t = JSON.parse(localStorage.getItem(TOKKEY)); if (t && t.exp > Date.now()) { token = t.v; tokenExp = t.exp; } } catch {}
 const gReady = () => !!(window.google && google.accounts && google.accounts.oauth2);
+// Di Android / aplikasi terpasang, popup Google tidak bisa kembali ke aplikasi → pakai redirect
+const useRedirect = () => /Android|iPhone|iPad/i.test(navigator.userAgent) || matchMedia('(display-mode: standalone)').matches;
+const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const ACTIONS = { login: () => { toast('Berhasil masuk'); backupNow(true); }, backup: () => backupNow(), restore: () => restoreNow() };
+async function gotToken(accessToken, expiresIn) {
+  token = accessToken; tokenExp = Date.now() + (Number(expiresIn || 3600) - 60) * 1000;
+  try { localStorage.setItem(TOKKEY, JSON.stringify({ v: token, exp: tokenExp })); } catch {}
+  if (!S.settings.user) { try { S.settings.user = await (await gFetch('https://www.googleapis.com/oauth2/v3/userinfo')).json(); save(true); } catch {} }
+  renderMore();
+}
 function initGoogle() {
   if (!gReady() || !S.settings.clientId) return false;
   tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: S.settings.clientId.trim(), scope: SCOPE,
     callback: async r => {
       if (r.error) { toast('Login dibatalkan'); pendingAfterToken = null; return; }
-      token = r.access_token; tokenExp = Date.now() + (r.expires_in - 60) * 1000;
-      try { sessionStorage.setItem('kr.tok', JSON.stringify({ v: token, exp: tokenExp })); } catch {}
-      if (!S.settings.user) { try { S.settings.user = await (await gFetch('https://www.googleapis.com/oauth2/v3/userinfo')).json(); save(true); } catch {} }
-      renderMore();
-      const f = pendingAfterToken; pendingAfterToken = null; if (f) f();
+      await gotToken(r.access_token, r.expires_in);
+      const f = pendingAfterToken; pendingAfterToken = null; if (f) ACTIONS[f]();
     }
   });
   return true;
 }
-function withToken(fn, interactive) {
-  if (token && tokenExp > Date.now()) return fn();
-  if (!tokenClient && !initGoogle()) { if (interactive) toast('Isi Google Client ID dulu'); return; }
-  if (!interactive) return; // tidak memunculkan popup diam-diam
-  pendingAfterToken = fn;
+function withToken(action, interactive) {
+  if (token && tokenExp > Date.now()) return ACTIONS[action]();
+  if (!S.settings.clientId) { if (interactive) toast('Isi Google Client ID dulu'); return; }
+  if (!interactive) return;
+  if (useRedirect()) {
+    const st = uid();
+    try { sessionStorage.setItem('kr.oauth', JSON.stringify({ st, action })); localStorage.setItem('kr.oauth', JSON.stringify({ st, action })); } catch {}
+    const q = new URLSearchParams({ client_id: S.settings.clientId.trim(), redirect_uri: redirectUri(), response_type: 'token', scope: SCOPE, include_granted_scopes: 'true', state: st, prompt: S.settings.user ? 'select_account' : 'consent' });
+    if (S.settings.user?.email) q.set('login_hint', S.settings.user.email);
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + q;
+    return;
+  }
+  if (!tokenClient && !initGoogle()) { toast('Layanan Google belum termuat, coba lagi'); return; }
+  pendingAfterToken = action;
   const o = { prompt: S.settings.user ? '' : 'consent' }; if (S.settings.user?.email) o.login_hint = S.settings.user.email;
   tokenClient.requestAccessToken(o);
 }
+// tangkap hasil redirect dari Google (#access_token=... atau #error=...)
+function handleRedirect() {
+  const h = location.hash.slice(1); if (!/(^|&)(access_token|error)=/.test(h)) return false;
+  const p = new URLSearchParams(h); history.replaceState(null, '', location.pathname + '#more');
+  let saved = null; try { saved = JSON.parse(sessionStorage.getItem('kr.oauth') || localStorage.getItem('kr.oauth')); } catch {}
+  sessionStorage.removeItem('kr.oauth'); localStorage.removeItem('kr.oauth');
+  if (p.get('error')) { toast('Login dibatalkan (' + p.get('error') + ')'); return true; }
+  if (!saved || saved.st !== p.get('state')) { toast('Login ditolak: sesi tidak cocok, coba lagi'); return true; }
+  gotToken(p.get('access_token'), p.get('expires_in')).then(() => ACTIONS[saved.action] && ACTIONS[saved.action]());
+  return true;
+}
 async function gFetch(url, opt = {}) {
   const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...(opt.headers||{}) } });
-  if (r.status === 401) { token = null; sessionStorage.removeItem('kr.tok'); throw new Error('Sesi Google habis, silakan masuk lagi'); }
+  if (r.status === 401) { token = null; localStorage.removeItem(TOKKEY); throw new Error('Sesi Google habis, silakan masuk lagi'); }
   if (!r.ok) throw new Error('Drive: ' + r.status + ' ' + (await r.text()).slice(0,120));
   return r;
 }
@@ -380,12 +408,12 @@ function scheduleBackup() {
 function setSync(t) { $('#syncLbl').textContent = t; }
 
 $('#saveCid').onclick = () => { S.settings.clientId = $('#clientId').value.replace(/\s+/g,''); tokenClient = null; save(true); initGoogle(); renderMore(); toast('Client ID disimpan'); };
-$('#gLogin').onclick = () => withToken(() => { toast('Berhasil masuk'); backupNow(true); }, true);
-$('#gBackup').onclick = () => withToken(() => backupNow(), true);
-$('#gRestore').onclick = () => withToken(() => restoreNow(), true);
+$('#gLogin').onclick = () => withToken('login', true);
+$('#gBackup').onclick = () => withToken('backup', true);
+$('#gRestore').onclick = () => withToken('restore', true);
 $('#gLogout').onclick = () => {
   if (token && gReady()) google.accounts.oauth2.revoke(token, () => {});
-  token = null; sessionStorage.removeItem('kr.tok'); S.settings.user = null; save(true); renderMore(); setSync(''); toast('Keluar dari akun Google. Data di HP tetap ada.');
+  token = null; localStorage.removeItem(TOKKEY); S.settings.user = null; save(true); renderMore(); setSync(''); toast('Keluar dari akun Google. Data di HP tetap ada.');
 };
 $('#autoBk').onchange = e => { S.settings.autoBackup = e.target.checked; save(true); };
 window.addEventListener('online', () => { if (S.settings.user && S.settings.lastBackup < S.updatedAt) scheduleBackup(); });
@@ -394,6 +422,7 @@ let tries = 0; const gi = setInterval(() => { if (gReady() || ++tries > 40) { cl
 
 /* ---------- mulai ---------- */
 render();
+const wasRedirect = handleRedirect();
 const h = location.hash.slice(1); if (TITLES[h]) go(h);
 if (S.settings.user && S.settings.lastBackup < S.updatedAt) setSync('Perubahan belum di-backup');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
