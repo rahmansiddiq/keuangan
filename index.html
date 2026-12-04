@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a2540">
+<title>Keuangan Rumah</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tenang, rapi, seperti buku kas rumah tangga yang bagus
+   IDEA: buku kas + dompet — angka saldo besar di atas, catatan harian di bawah
+   PICTURE: kartu saldo biru laut dengan grafik arus kas, donat kategori
+   COLOUR/TYPE: deep sea #0a2540, sky #8fd3ff, pink #ff5c8a; Hanken Grotesk
+   LAYOUT: satu kolom mobile, navigasi bawah, lembar (sheet) untuk input */
+:root{color-scheme:light dark;--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--green:#2bb673;
+--bg:light-dark(#f4f7fb,#06182b);--card:light-dark(#ffffff,#0e2a47);--ink:light-dark(#0a2540,#eaf4ff);
+--mute:light-dark(#5b6b80,#9fb3c8);--line:light-dark(#dde5ee,#1d3b5c);--in:light-dark(#11865a,#5ee0a0);--out:light-dark(#d23a64,#ff7fa1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header.top{background:var(--sea);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header.top h1{font-size:19px;font-weight:600;margin:0;flex:1}
+.avatar{width:36px;height:36px;border-radius:50%;background:#ffffff22;display:grid;place-items:center;font-weight:700;border:0;color:#fff;cursor:pointer;overflow:hidden;padding:0}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.sync{font-size:12px;opacity:.8}
+main{max-width:720px;margin:0 auto;padding:0 14px calc(96px + env(safe-area-inset-bottom))}
+.view{display:none}.view.on{display:block}
+h2{font-size:22px;margin:22px 4px 10px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:10px 0}
+.muted{color:var(--mute);font-size:14px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sp{flex:1}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--sea);color:#fff;border-color:var(--sea)}
+:root[data-theme=dark] .btn.pri,.btn.pri.sky{background:var(--sky);color:var(--sea);border-color:var(--sky)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.pri{background:var(--sky);color:var(--sea);border-color:var(--sky)}}
+.btn.danger{color:var(--out)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.nav button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
+.chip.on{background:var(--sea);color:#fff;border-color:var(--sea)}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="title">Keuangan Rumah</h1>
+  <span class="sync" id="syncLbl"></span>
+  <button class="avatar" id="avatarBtn" aria-label="Akun Google">?</button>
+</header>
+
+<main>
+<!-- ===================== BERANDA ===================== -->
+<style>
+.hero{background:var(--sea);color:#fff;border-radius:20px;padding:20px;margin-top:14px;position:relative;overflow:hidden}
+.hero .lbl{font-size:14px;opacity:.8}
+.hero .big{font-size:clamp(32px,9vw,46px);font-weight:300;line-height:1.05;margin:4px 0 14px}
+.hero .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.hero .two div{background:#ffffff14;border-radius:12px;padding:10px 12px}
+.hero .two b{display:block;font-size:18px;font-weight:600}
+.hero .in b{color:#7cf0b6}.hero .out b{color:#ff9ab5}
+.fig{position:relative;height:150px;margin-top:14px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.monthnav{display:flex;align-items:center;gap:6px;margin:16px 0 0}
+.monthnav b{flex:1;text-align:center;font-size:17px}
+.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:20px}
+.donut{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center}
+@media(max-width:420px){.donut{grid-template-columns:minmax(0,1fr)}.donut svg{margin:0 auto}}
+.leg{display:grid;gap:6px;font-size:14px}
+.leg div{display:flex;gap:8px;align-items:center}.leg i{width:10px;height:10px;border-radius:3px;flex:none}
+.leg span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acc{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.acc .card{flex:0 0 160px;scroll-snap-align:start;margin:0}
+.acc b{display:block;font-size:17px}
+</style>
+<section class="view on" id="v-home">
+  <div class="monthnav"><button class="iconbtn" data-m="-1" aria-label="Bulan sebelumnya">‹</button><b id="monthLbl"></b><button class="iconbtn" data-m="1" aria-label="Bulan berikutnya">›</button></div>
+  <div class="hero">
+    <div class="lbl">Total saldo semua dompet</div>
+    <div class="big num" id="totBal">Rp0</div>
+    <div class="two"><div class="in"><span class="lbl">Pemasukan bulan ini</span><b class="num" id="mIn">Rp0</b></div><div class="out"><span class="lbl">Pengeluaran bulan ini</span><b class="num" id="mOut">Rp0</b></div></div>
+    <div class="fig"><svg id="flow" aria-label="Arus kas 6 bulan"></svg></div>
+  </div>
+  <h2>Dompet</h2>
+  <div class="acc" id="accList"></div>
+  <h2>Pengeluaran per kategori</h2>
+  <div class="card donut"><svg id="donut" width="150" height="150" viewBox="0 0 150 150"></svg><div class="leg" id="legend"></div></div>
+  <h2>Transaksi terakhir</h2>
+  <div class="card" id="recent" style="padding:4px 16px"></div>
+</section>
+
+<!-- ===================== TRANSAKSI ===================== -->
+<style>
+.tx{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.tx:last-child{border-bottom:0}
+.tx .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:15px}
+.tx .t{flex:1;overflow:hidden}.tx .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .t small{color:var(--mute);font-size:13px}
+.tx .a{font-weight:600}.a.in{color:var(--in)}.a.out{color:var(--out)}.a.tf{color:var(--mute)}
+.day{font-size:13px;color:var(--mute);margin:16px 4px 4px;display:flex}
+.day span:first-child{flex:1}
+input.search,select.f{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
+input.search{flex:1 1 180px}
+.empty{text-align:center;color:var(--mute);padding:28px 10px}
+</style>
+<section class="view" id="v-tx">
+  <h2>Transaksi</h2>
+  <div class="row"><input class="search" id="q" type="search" placeholder="Cari catatan atau kategori"><select class="f" id="fType" aria-label="Filter jenis"><option value="">Semua</option><option value="in">Pemasukan</option><option value="out">Pengeluaran</option><option value="tf">Transfer</option></select></div>
+  <div id="txList"></div>
+</section>
+
+<!-- ===================== ANGGARAN ===================== -->
+<style>
+.bud{padding:12px 0;border-bottom:1px solid var(--line)}.bud:last-child{border:0}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--green)}
+.bar i.warn{background:#f2a516}.bar i.over{background:var(--pink)}
+.bud input{width:140px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;text-align:right;font-size:16px}
+</style>
+<section class="view" id="v-bud">
+  <h2>Anggaran bulanan</h2>
+  <p class="muted" style="margin:0 4px">Isi batas per kategori. Bar berubah kuning di 80% dan merah bila terlampaui.</p>
+  <div class="card" id="budList" style="padding:4px 16px"></div>
+</section>
+
+<!-- ===================== LAINNYA / PENGATURAN ===================== -->
+<style>
+.set h3{margin:0 0 6px;font-size:17px}
+.set p{margin:0 0 12px}
+.set label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+.set input[type=text],.set textarea{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px}
+.switch{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.switch input{width:22px;height:22px}
+ol.guide{padding-left:20px;margin:6px 0;font-size:15px}ol.guide li{margin:4px 0}
+code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere;font-size:14px}
+.mrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.mrow:last-child{border:0}
+.mrow i{width:14px;height:14px;border-radius:4px;flex:none}
+.mrow span{flex:1}
+</style>
+<section class="view set" id="v-more">
+  <h2>Akun Google &amp; Backup Drive</h2>
+  <div class="card" id="gCard">
+    <div id="gState"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn pri" id="gLogin">Masuk dengan Google</button>
+      <button class="btn" id="gBackup">Backup sekarang</button>
+      <button class="btn" id="gRestore">Pulihkan dari Drive</button>
+      <button class="btn danger" id="gLogout">Keluar</button>
+    </div>
+    <label class="switch"><input type="checkbox" id="autoBk"> Backup otomatis ke Drive setiap ada perubahan</label>
+  </div>
+  <div class="card">
+    <h3>Google Client ID</h3>
+    <p class="muted">Diperlukan sekali saja agar tombol login berfungsi. Ikuti langkah di bawah.</p>
+    <input type="text" id="clientId" placeholder="xxxxxxxx.apps.googleusercontent.com" autocomplete="off">
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="saveCid">Simpan Client ID</button></div>
+    <details style="margin-top:12px"><summary>Cara mendapatkan Client ID (± 5 menit)</summary>
+      <ol class="guide">
+        <li>Buka <code>console.cloud.google.com</code>, buat project baru, misalnya "Keuangan Rumah".</li>
+        <li>Menu <b>APIs &amp; Services → Library</b>, cari <b>Google Drive API</b>, klik <b>Enable</b>.</li>
+        <li><b>OAuth consent screen</b>: pilih External, isi nama aplikasi dan email Anda, lalu tambahkan email Anda (dan istri) sebagai <b>Test users</b>.</li>
+        <li><b>Credentials → Create credentials → OAuth client ID</b>, tipe <b>Web application</b>.</li>
+        <li>Di <b>Authorized JavaScript origins</b> masukkan alamat tempat aplikasi ini di-hosting, misalnya <code>https://namaanda.github.io</code>.</li>
+        <li>Salin Client ID dan tempel di kolom di atas.</li>
+      </ol>
+      <p class="muted">Aplikasi hanya meminta izin <code>drive.file</code>, jadi ia hanya bisa melihat file backup yang dibuatnya sendiri, bukan isi Drive Anda yang lain.</p>
+    </details>
+  </div>
+  <h2>Dompet</h2>
+  <div class="card" id="accMgr" style="padding:4px 16px"></div>
+  <div class="row"><button class="btn" id="addAcc">+ Tambah dompet</button></div>
+  <h2>Kategori</h2>
+  <div class="card" id="catMgr" style="padding:4px 16px"></div>
+  <div class="row"><button class="btn" id="addCat">+ Tambah kategori</button></div>
+  <h2>Data lokal</h2>
+  <div class="card">
+    <div class="row">
+      <button class="btn" id="expCsv">Export CSV (Excel)</button>
+      <button class="btn" id="expJson">Export JSON</button>
+      <label class="btn" style="display:inline-flex;align-items:center">Import JSON<input type="file" id="impJson" accept=".json,application/json" hidden></label>
+      <button class="btn danger" id="wipe">Hapus semua data</button>
+    </div>
+    <p class="muted" style="margin-top:10px">Data tersimpan di HP ini dan tetap bisa dipakai tanpa internet.</p>
+  </div>
+</section>
+</main>
+
+<!-- ===================== NAV + FAB ===================== -->
+<style>
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:6}
+.nav button{background:none;border:0;min-height:60px;display:grid;place-items:center;gap:2px;font-size:12px;color:var(--mute);cursor:pointer;padding:6px 0}
+.nav button svg{width:22px;height:22px}
+.nav button.on{color:var(--ink);font-weight:700}
+.nav .fab{display:grid;place-items:center}
+.nav .fab span{width:54px;height:54px;border-radius:18px;background:var(--pink);color:#fff;display:grid;place-items:center;font-size:30px;line-height:1;margin-top:-22px;box-shadow:0 6px 18px #ff5c8a66}
+</style>
+<nav class="nav">
+  <button data-v="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</button>
+  <button data-v="tx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Transaksi</button>
+  <button class="fab" id="fab" aria-label="Tambah transaksi"><span>+</span></button>
+  <button data-v="bud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 5"/></svg>Anggaran</button>
+  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg>Akun</button>
+</nav>
+
+<!-- ===================== SHEET (form) ===================== -->
+<style>
+.scrim{position:fixed;inset:0;background:#0008;z-index:10;display:none}
+.scrim.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));z-index:11;transform:translateY(105%);transition:transform .22s ease;max-width:720px;margin:0 auto}
+.sheet.on{transform:none}
+.sheet h3{margin:0 0 12px;font-size:20px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--bg);padding:4px;border-radius:14px}
+.seg button{min-height:42px;border:0;border-radius:10px;background:none;cursor:pointer;font-weight:600}
+.seg button.on[data-t=out]{background:var(--pink);color:#fff}.seg button.on[data-t=in]{background:var(--green);color:#fff}.seg button.on[data-t=tf]{background:var(--sea);color:#fff}
+.amt{width:100%;font-size:34px;font-weight:300;border:0;border-bottom:2px solid var(--line);background:none;padding:10px 0;margin:12px 0 4px;text-align:left}
+.amt:focus{outline:none;border-color:var(--sky)}
+.fld{display:block;margin-top:12px}.fld span{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.fld input,.fld select,.fld textarea{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.fld textarea{padding:10px 12px;min-height:70px}
+.cats{display:flex;flex-wrap:wrap;gap:6px}
+.cats .chip.on{color:#fff}
+.two-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--sea);color:#fff;padding:12px 16px;border-radius:12px;z-index:20;display:none;align-items:center;gap:12px;max-width:92vw;font-size:15px;box-shadow:0 8px 24px #0005}
+.toast.on{display:flex}.toast button{background:none;border:0;color:var(--sky);font-weight:700;cursor:pointer;min-height:36px}
+</style>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastAct" hidden>Urungkan</button></div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="app.js"></script>
+</body>
+</html>

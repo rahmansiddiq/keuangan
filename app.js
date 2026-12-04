@@ -1,0 +1,399 @@
+/* Keuangan Rumah — PWA, data lokal + backup Google Drive */
+{
+const KEY = 'keuanganRumah.v1';
+const BACKUP_NAME = 'KeuanganRumah_backup.json';
+const SCOPE = 'https://www.googleapis.com/auth/drive.file openid email profile';
+const COLORS = ['#ff5c8a','#3aa0ff','#f2a516','#2bb673','#9b6bff','#ff8a3d','#13b5b1','#e85d9a','#6c8ebf','#c0a062','#7d8a99','#4cc38a'];
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const rp = n => (n < 0 ? '-' : '') + 'Rp' + Math.round(Math.abs(n)).toLocaleString('id-ID');
+const rpShort = n => { const a = Math.abs(n); return (n<0?'-':'') + (a>=1e9 ? (a/1e9).toFixed(1).replace('.0','')+' M' : a>=1e6 ? (a/1e6).toFixed(1).replace('.0','')+' jt' : a>=1e3 ? Math.round(a/1e3)+' rb' : a); };
+const pad = n => String(n).padStart(2,'0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const ym = s => s.slice(0,7);
+const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const HARI = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const ymLabel = k => { const [y,m] = k.split('-'); return BULAN[+m-1] + ' ' + y; };
+const dayLabel = s => { const [y,m,d] = s.split('-').map(Number); const dt = new Date(y,m-1,d); return `${HARI[dt.getDay()]}, ${d} ${BULAN[m-1].slice(0,3)} ${y}`; };
+const parseAmt = s => Number(String(s).replace(/[^\d]/g,'')) || 0;
+
+/* ---------- data ---------- */
+function seed() {
+  const cat = (name, type, i) => ({ id: uid(), name, type, color: COLORS[i % COLORS.length] });
+  const outs = ['Makan & Belanja Dapur','Listrik','Air (PDAM)','Internet & Pulsa','Transportasi & BBM','Pendidikan Anak','Kesehatan','Cicilan','Rumah Tangga','Hiburan','Sedekah & Zakat','Lain-lain'];
+  const ins = ['Gaji','Proyek / Fee','Bonus','Lain-lain'];
+  return {
+    version: 1,
+    accounts: [
+      { id: uid(), name: 'Tunai', initial: 0 },
+      { id: uid(), name: 'Rekening Bank', initial: 0 },
+      { id: uid(), name: 'E-wallet', initial: 0 }
+    ],
+    categories: [...outs.map((n,i)=>cat(n,'out',i)), ...ins.map((n,i)=>cat(n,'in',i+3))],
+    tx: [], budgets: {},
+    settings: { clientId: '', autoBackup: true, lastBackup: null, user: null },
+    updatedAt: Date.now()
+  };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { S = seed(); }
+S.settings = Object.assign({ clientId:'', autoBackup:true, lastBackup:null, user:null }, S.settings);
+function save(skipBackup) {
+  S.updatedAt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Gagal menyimpan: memori penuh'); }
+  if (!skipBackup && S.settings.autoBackup) scheduleBackup();
+}
+const acc = id => S.accounts.find(a => a.id === id);
+const cat = id => S.categories.find(c => c.id === id);
+
+/* ---------- toast + undo ---------- */
+let toastT, undoFn;
+function toast(msg, undo) {
+  $('#toastMsg').textContent = msg; undoFn = undo;
+  $('#toastAct').hidden = !undo; $('#toast').classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => $('#toast').classList.remove('on'), undo ? 5000 : 2600);
+}
+$('#toastAct').onclick = () => { if (undoFn) { undoFn(); undoFn = null; } $('#toast').classList.remove('on'); };
+
+/* ---------- perhitungan ---------- */
+function balances() {
+  const b = {}; S.accounts.forEach(a => b[a.id] = Number(a.initial) || 0);
+  for (const t of S.tx) {
+    if (t.type === 'in') b[t.accountId] = (b[t.accountId]||0) + t.amount;
+    else if (t.type === 'out') b[t.accountId] = (b[t.accountId]||0) - t.amount;
+    else { b[t.accountId] = (b[t.accountId]||0) - t.amount; b[t.toAccountId] = (b[t.toAccountId]||0) + t.amount; }
+  }
+  return b;
+}
+function monthSum(k) {
+  let i = 0, o = 0; const byCat = {};
+  for (const t of S.tx) if (ym(t.date) === k) {
+    if (t.type === 'in') i += t.amount;
+    if (t.type === 'out') { o += t.amount; byCat[t.categoryId] = (byCat[t.categoryId]||0) + t.amount; }
+  }
+  return { i, o, byCat };
+}
+
+/* ---------- navigasi ---------- */
+let cur = today().slice(0,7);
+const shiftMonth = (k, d) => { let [y,m] = k.split('-').map(Number); m += d; while (m<1){m+=12;y--} while(m>12){m-=12;y++} return `${y}-${pad(m)}`; };
+$$('[data-m]').forEach(b => b.onclick = () => { cur = shiftMonth(cur, +b.dataset.m); render(); });
+const TITLES = { home:'Keuangan Rumah', tx:'Transaksi', bud:'Anggaran', more:'Akun & Pengaturan' };
+function go(v) {
+  $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-'+v));
+  $$('.nav [data-v]').forEach(x => x.classList.toggle('on', x.dataset.v === v));
+  $('#title').textContent = TITLES[v]; window.scrollTo(0,0);
+  if (location.hash !== '#'+v) history.replaceState(null,'','#'+v);
+}
+$$('.nav [data-v]').forEach(b => b.onclick = () => go(b.dataset.v));
+$('#fab').onclick = () => openTx();
+$('#avatarBtn').onclick = () => go('more');
+
+/* ---------- render ---------- */
+function txRow(t) {
+  const c = cat(t.categoryId), a = acc(t.accountId), to = acc(t.toAccountId);
+  const name = t.type === 'tf' ? 'Transfer' : (c ? c.name : 'Tanpa kategori');
+  const sub = t.type === 'tf' ? `${a?.name||'?'} → ${to?.name||'?'}` : (a?.name||'') + (t.note ? ' · ' + t.note : '');
+  const col = t.type === 'tf' ? '#6c8ebf' : (c?.color || '#7d8a99');
+  const sign = t.type === 'in' ? '+' : t.type === 'out' ? '−' : '';
+  return `<div class="tx" data-id="${esc(t.id)}"><div class="ic" style="background:${esc(col)}">${esc(name.slice(0,1).toUpperCase())}</div>
+    <div class="t"><b>${esc(name)}</b><small>${esc(sub)}</small></div><div class="a ${t.type} num">${sign}${esc(rp(t.amount))}</div></div>`;
+}
+const sorted = () => [...S.tx].sort((a,b) => b.date.localeCompare(a.date) || b.created - a.created);
+
+function renderHome() {
+  const b = balances(), m = monthSum(cur);
+  $('#monthLbl').textContent = ymLabel(cur);
+  $('#totBal').textContent = rp(Object.values(b).reduce((s,x)=>s+x,0));
+  $('#mIn').textContent = rp(m.i); $('#mOut').textContent = rp(m.o);
+  $('#accList').innerHTML = S.accounts.map(a => `<div class="card"><span class="muted">${esc(a.name)}</span><b class="num">${esc(rp(b[a.id]||0))}</b></div>`).join('');
+  // donut
+  const ent = Object.entries(m.byCat).sort((x,y)=>y[1]-x[1]);
+  const tot = ent.reduce((s,e)=>s+e[1],0);
+  let svg = `<circle cx="75" cy="75" r="56" fill="none" stroke="var(--line)" stroke-width="22"/>`, off = 0;
+  const C = 2*Math.PI*56;
+  for (const [id,v] of ent) { const len = v/tot*C; svg += `<circle cx="75" cy="75" r="56" fill="none" stroke="${esc(cat(id)?.color||'#7d8a99')}" stroke-width="22" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 75 75)"/>`; off += len; }
+  svg += `<text x="75" y="72" text-anchor="middle" font-size="12" fill="var(--mute)">Total</text><text x="75" y="90" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${esc(rpShort(tot))}</text>`;
+  $('#donut').innerHTML = svg;
+  $('#legend').innerHTML = ent.length ? ent.slice(0,7).map(([id,v]) => `<div><i style="background:${esc(cat(id)?.color)}"></i><span>${esc(cat(id)?.name||'?')}</span><b class="num">${Math.round(v/tot*100)}%</b></div>`).join('') : '<div class="muted">Belum ada pengeluaran bulan ini.</div>';
+  const rec = sorted().slice(0,6);
+  $('#recent').innerHTML = rec.length ? rec.map(txRow).join('') : '<div class="empty">Belum ada transaksi. Ketuk tombol + untuk mencatat yang pertama.</div>';
+  drawFlow();
+}
+const flow = $('#flow');
+function drawFlow() {
+  const W = flow.clientWidth, H = flow.clientHeight; if (!W) return;
+  const ks = []; for (let i=5;i>=0;i--) ks.push(shiftMonth(cur,-i));
+  const d = ks.map(k => monthSum(k));
+  const max = Math.max(1, ...d.map(x => Math.max(x.i,x.o)));
+  const gw = W/6, bw = Math.min(16, gw/4), base = H-20;
+  let s = '';
+  d.forEach((x,i) => {
+    const cx = gw*i + gw/2, hi = x.i/max*(base-8), ho = x.o/max*(base-8);
+    s += `<rect x="${cx-bw-1}" y="${base-hi}" width="${bw}" height="${hi}" rx="3" fill="#7cf0b6"/>`;
+    s += `<rect x="${cx+1}" y="${base-ho}" width="${bw}" height="${ho}" rx="3" fill="#ff9ab5"/>`;
+    s += `<text x="${cx}" y="${H-4}" text-anchor="middle" font-size="11" fill="${ks[i]===cur?'#fff':'#ffffffaa'}" font-weight="${ks[i]===cur?700:400}">${BULAN[+ks[i].slice(5)-1].slice(0,3)}</text>`;
+  });
+  flow.innerHTML = s;
+}
+const flowRO = new ResizeObserver(drawFlow); flowRO.observe(flow);
+
+function renderTx() {
+  const q = $('#q').value.trim().toLowerCase(), ft = $('#fType').value;
+  const list = sorted().filter(t => (!ft || t.type === ft) && (!q || [(cat(t.categoryId)?.name||''), t.note||'', acc(t.accountId)?.name||''].join(' ').toLowerCase().includes(q)));
+  if (!list.length) { $('#txList').innerHTML = '<div class="empty">Tidak ada transaksi yang cocok.</div>'; return; }
+  const groups = {}; list.slice(0,400).forEach(t => (groups[t.date] ||= []).push(t));
+  $('#txList').innerHTML = Object.entries(groups).map(([d, ts]) => {
+    const net = ts.reduce((s,t)=> s + (t.type==='in'?t.amount: t.type==='out'?-t.amount:0), 0);
+    return `<div class="day"><span>${esc(dayLabel(d))}</span><span class="num">${esc(rp(net))}</span></div><div class="card" style="padding:0 16px;margin:0">${ts.map(txRow).join('')}</div>`;
+  }).join('');
+}
+$('#q').oninput = renderTx; $('#fType').onchange = renderTx;
+document.addEventListener('click', e => { const r = e.target.closest('.tx'); if (r) openTx(S.tx.find(t => t.id === r.dataset.id)); });
+
+function renderBud() {
+  const m = monthSum(cur);
+  $('#budList').innerHTML = `<div class="muted" style="padding:10px 0">${esc(ymLabel(cur))}</div>` + S.categories.filter(c=>c.type==='out').map(c => {
+    const lim = Number(S.budgets[c.id])||0, used = m.byCat[c.id]||0, p = lim ? used/lim : 0;
+    const cls = p > 1 ? 'over' : p >= .8 ? 'warn' : '';
+    return `<div class="bud"><div class="row"><b class="sp">${esc(c.name)}</b><input inputmode="numeric" data-bud="${esc(c.id)}" value="${lim ? lim.toLocaleString('id-ID') : ''}" placeholder="Batas" aria-label="Batas ${esc(c.name)}"></div>
+      <div class="row muted"><span class="sp num">Terpakai ${esc(rp(used))}</span><span class="num">${lim ? (used<=lim ? 'Sisa '+esc(rp(lim-used)) : 'Lebih '+esc(rp(used-lim))) : ''}</span></div>
+      ${lim ? `<div class="bar"><i class="${cls}" style="width:${Math.min(100,p*100)}%"></i></div>` : ''}</div>`;
+  }).join('');
+}
+document.addEventListener('change', e => {
+  const i = e.target.closest('[data-bud]'); if (!i) return;
+  const v = parseAmt(i.value); if (v) S.budgets[i.dataset.bud] = v; else delete S.budgets[i.dataset.bud];
+  save(); renderBud();
+});
+
+function renderMore() {
+  const u = S.settings.user, g = gReady();
+  $('#gState').innerHTML = u
+    ? `<div class="row"><b>${esc(u.name||u.email)}</b><span class="muted">${esc(u.email||'')}</span></div><div class="muted">Backup terakhir: ${S.settings.lastBackup ? esc(new Date(S.settings.lastBackup).toLocaleString('id-ID')) : 'belum pernah'}</div>`
+    : `<p class="muted" style="margin:0">Masuk dengan akun Google untuk menyimpan backup di Google Drive Anda dan memindahkan data ke HP lain.${S.settings.clientId ? '' : ' Isi Google Client ID di bawah terlebih dahulu.'}</p>`;
+  $('#gLogin').hidden = !!u; $('#gLogout').hidden = !u; $('#gBackup').hidden = !u; $('#gRestore').hidden = !u;
+  $('#gLogin').disabled = !S.settings.clientId || !g;
+  $('#autoBk').checked = !!S.settings.autoBackup;
+  $('#clientId').value = S.settings.clientId;
+  const av = $('#avatarBtn');
+  av.innerHTML = u?.picture ? `<img alt="" src="${esc(u.picture)}" referrerpolicy="no-referrer">` : esc((u?.name||u?.email||'?').slice(0,1).toUpperCase());
+  $('#accMgr').innerHTML = S.accounts.map(a => `<div class="mrow"><span>${esc(a.name)}</span><span class="muted num">Awal ${esc(rp(a.initial||0))}</span><button class="btn" data-ea="${esc(a.id)}">Ubah</button></div>`).join('');
+  $('#catMgr').innerHTML = S.categories.map(c => `<div class="mrow"><i style="background:${esc(c.color)}"></i><span>${esc(c.name)}</span><span class="muted">${c.type==='in'?'Masuk':'Keluar'}</span><button class="btn" data-ec="${esc(c.id)}">Ubah</button></div>`).join('');
+}
+function render() { renderHome(); renderTx(); renderBud(); renderMore(); }
+
+/* ---------- sheet: transaksi ---------- */
+const sheet = $('#sheet'), scrim = $('#scrim');
+function openSheet(html) { sheet.innerHTML = html; sheet.classList.add('on'); scrim.classList.add('on'); }
+function closeSheet() { sheet.classList.remove('on'); scrim.classList.remove('on'); }
+scrim.onclick = closeSheet;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+const accOpts = sel => S.accounts.map(a => `<option value="${esc(a.id)}" ${a.id===sel?'selected':''}>${esc(a.name)}</option>`).join('');
+
+function openTx(t) {
+  const ed = !!t;
+  t = t || { type:'out', amount:0, date:today(), accountId:S.accounts[0]?.id, toAccountId:S.accounts[1]?.id, categoryId:null, note:'' };
+  let type = t.type, catId = t.categoryId;
+  openSheet(`<h3 id="shTitle">${ed?'Ubah transaksi':'Catat transaksi'}</h3>
+    <div class="seg" id="seg"><button data-t="out">Pengeluaran</button><button data-t="in">Pemasukan</button><button data-t="tf">Transfer</button></div>
+    <input class="amt num" id="fAmt" inputmode="numeric" placeholder="Rp0" value="${t.amount ? 'Rp'+t.amount.toLocaleString('id-ID') : ''}" aria-label="Jumlah">
+    <div class="fld" id="catWrap"><span>Kategori</span><div class="cats" id="cats"></div></div>
+    <div class="two-f"><label class="fld"><span id="accLbl">Dari dompet</span><select id="fAcc">${accOpts(t.accountId)}</select></label>
+    <label class="fld" id="toWrap"><span>Ke dompet</span><select id="fTo">${accOpts(t.toAccountId)}</select></label>
+    <label class="fld" id="dateWrap"><span>Tanggal</span><input type="date" id="fDate" value="${esc(t.date)}"></label></div>
+    <label class="fld" id="dateWrap2"><span>Catatan</span><input id="fNote" value="${esc(t.note||'')}" placeholder="Misal: belanja mingguan"></label>
+    <div class="row" style="margin-top:16px">${ed?'<button class="btn danger" id="del">Hapus</button>':''}<span class="sp"></span><button class="btn" id="cancel">Batal</button><button class="btn pri" id="ok">Simpan</button></div>`);
+  const sync = () => {
+    $$('#seg button').forEach(b => b.classList.toggle('on', b.dataset.t === type));
+    $('#catWrap').hidden = type === 'tf'; $('#toWrap').hidden = type !== 'tf';
+    $('#accLbl').textContent = type === 'in' ? 'Masuk ke dompet' : 'Dari dompet';
+    const cs = S.categories.filter(c => c.type === (type==='in'?'in':'out'));
+    if (!cs.find(c => c.id === catId)) catId = null;
+    $('#cats').innerHTML = cs.map(c => `<button type="button" class="chip ${c.id===catId?'on':''}" data-c="${esc(c.id)}" style="${c.id===catId?`background:${esc(c.color)};border-color:${esc(c.color)}`:''}">${esc(c.name)}</button>`).join('');
+  };
+  sync();
+  $('#seg').onclick = e => { const b = e.target.closest('button'); if (b) { type = b.dataset.t; sync(); } };
+  $('#cats').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { catId = b.dataset.c; sync(); } };
+  const amt = $('#fAmt');
+  amt.oninput = () => { const v = parseAmt(amt.value); amt.value = v ? 'Rp' + v.toLocaleString('id-ID') : ''; };
+  if (!ed) setTimeout(() => amt.focus(), 250);
+  $('#cancel').onclick = closeSheet;
+  $('#ok').onclick = () => {
+    const amount = parseAmt(amt.value);
+    if (!amount) { toast('Isi jumlahnya dulu'); amt.focus(); return; }
+    if (type !== 'tf' && !catId) { toast('Pilih kategori'); return; }
+    if (type === 'tf' && $('#fAcc').value === $('#fTo').value) { toast('Dompet asal dan tujuan harus berbeda'); return; }
+    const rec = { id: ed ? t.id : uid(), created: ed ? t.created : Date.now(), type, amount, date: $('#fDate').value || today(),
+      accountId: $('#fAcc').value, toAccountId: type==='tf' ? $('#fTo').value : null, categoryId: type==='tf' ? null : catId, note: $('#fNote').value.trim() };
+    if (ed) S.tx[S.tx.findIndex(x => x.id === t.id)] = rec; else S.tx.push(rec);
+    save(); closeSheet(); render(); toast(ed ? 'Transaksi diperbarui' : 'Transaksi tersimpan');
+  };
+  if (ed) $('#del').onclick = () => {
+    const i = S.tx.findIndex(x => x.id === t.id), old = S.tx[i];
+    S.tx.splice(i,1); save(); closeSheet(); render();
+    toast('Transaksi dihapus', () => { S.tx.push(old); save(); render(); });
+  };
+}
+
+/* ---------- sheet: dompet & kategori ---------- */
+function openAcc(a) {
+  const ed = !!a; a = a || { name:'', initial:0 };
+  openSheet(`<h3 id="shTitle">${ed?'Ubah dompet':'Dompet baru'}</h3>
+    <label class="fld"><span>Nama</span><input id="aN" value="${esc(a.name)}" placeholder="Misal: BCA, GoPay, Celengan"></label>
+    <label class="fld"><span>Saldo awal</span><input id="aI" inputmode="numeric" value="${a.initial ? a.initial.toLocaleString('id-ID') : ''}" placeholder="0"></label>
+    <div class="row" style="margin-top:16px">${ed?'<button class="btn danger" id="del">Hapus</button>':''}<span class="sp"></span><button class="btn" id="cancel">Batal</button><button class="btn pri" id="ok">Simpan</button></div>`);
+  $('#cancel').onclick = closeSheet;
+  $('#ok').onclick = () => { const n = $('#aN').value.trim(); if (!n) return toast('Isi nama dompet');
+    if (ed) Object.assign(a, { name:n, initial:parseAmt($('#aI').value) }); else S.accounts.push({ id:uid(), name:n, initial:parseAmt($('#aI').value) });
+    save(); closeSheet(); render(); };
+  if (ed) $('#del').onclick = () => {
+    if (S.tx.some(t => t.accountId === a.id || t.toAccountId === a.id)) return toast('Dompet masih dipakai transaksi');
+    if (S.accounts.length < 2) return toast('Minimal harus ada satu dompet');
+    S.accounts = S.accounts.filter(x => x.id !== a.id); save(); closeSheet(); render(); };
+}
+function openCat(c) {
+  const ed = !!c; c = c || { name:'', type:'out', color: COLORS[S.categories.length % COLORS.length] };
+  openSheet(`<h3 id="shTitle">${ed?'Ubah kategori':'Kategori baru'}</h3>
+    <label class="fld"><span>Nama</span><input id="cN" value="${esc(c.name)}"></label>
+    <label class="fld"><span>Jenis</span><select id="cT"><option value="out" ${c.type==='out'?'selected':''}>Pengeluaran</option><option value="in" ${c.type==='in'?'selected':''}>Pemasukan</option></select></label>
+    <div class="fld"><span>Warna</span><div class="cats" id="cC">${COLORS.map(x => `<button type="button" class="chip" data-col="${x}" aria-label="Warna ${x}" style="width:40px;background:${x};${x===c.color?'outline:3px solid var(--ink)':''}"></button>`).join('')}</div></div>
+    <div class="row" style="margin-top:16px">${ed?'<button class="btn danger" id="del">Hapus</button>':''}<span class="sp"></span><button class="btn" id="cancel">Batal</button><button class="btn pri" id="ok">Simpan</button></div>`);
+  let col = c.color;
+  $('#cC').onclick = e => { const b = e.target.closest('[data-col]'); if (!b) return; col = b.dataset.col; $$('#cC .chip').forEach(x => x.style.outline = x.dataset.col===col ? '3px solid var(--ink)' : ''); };
+  $('#cancel').onclick = closeSheet;
+  $('#ok').onclick = () => { const n = $('#cN').value.trim(); if (!n) return toast('Isi nama kategori');
+    if (ed) Object.assign(c, { name:n, type:$('#cT').value, color:col }); else S.categories.push({ id:uid(), name:n, type:$('#cT').value, color:col });
+    save(); closeSheet(); render(); };
+  if (ed) $('#del').onclick = () => {
+    if (S.tx.some(t => t.categoryId === c.id)) return toast('Kategori masih dipakai transaksi');
+    S.categories = S.categories.filter(x => x.id !== c.id); delete S.budgets[c.id]; save(); closeSheet(); render(); };
+}
+$('#addAcc').onclick = () => openAcc();
+$('#addCat').onclick = () => openCat();
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-ea]'); if (a) openAcc(acc(a.dataset.ea));
+  const c = e.target.closest('[data-ec]'); if (c) openCat(cat(c.dataset.ec));
+});
+
+/* ---------- export / import ---------- */
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = Object.assign(document.createElement('a'), { href:url, download:name }); document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+$('#expCsv').onclick = () => {
+  const q = v => `"${String(v ?? '').replace(/"/g,'""')}"`;
+  const rows = [['Tanggal','Jenis','Kategori','Dompet','Ke Dompet','Jumlah','Catatan']].concat(sorted().map(t => [t.date, {in:'Pemasukan',out:'Pengeluaran',tf:'Transfer'}[t.type], cat(t.categoryId)?.name||'', acc(t.accountId)?.name||'', acc(t.toAccountId)?.name||'', t.amount, t.note||'']));
+  download(`keuangan-rumah-${today()}.csv`, '﻿' + rows.map(r => r.map(q).join(';')).join('\r\n'), 'text/csv');
+};
+const exportable = () => { const c = JSON.parse(JSON.stringify(S)); c.settings = { autoBackup: S.settings.autoBackup }; return c; };
+$('#expJson').onclick = () => download(`keuangan-rumah-${today()}.json`, JSON.stringify(exportable(), null, 1), 'application/json');
+function applyData(d) {
+  if (!d || !Array.isArray(d.tx) || !Array.isArray(d.accounts)) throw new Error('Format file tidak dikenali');
+  const keep = S.settings; S = Object.assign(seed(), d); S.settings = Object.assign({}, keep, { autoBackup: d.settings?.autoBackup ?? keep.autoBackup });
+}
+$('#impJson').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const old = JSON.stringify(S); applyData(JSON.parse(await f.text())); save(); render();
+    toast(`Import selesai: ${S.tx.length} transaksi`, () => { S = JSON.parse(old); save(); render(); });
+  } catch (err) { toast('Gagal import: ' + err.message); }
+  e.target.value = '';
+};
+$('#wipe').onclick = () => {
+  const old = JSON.stringify(S), keep = S.settings; S = seed(); S.settings = keep; save(true); render();
+  toast('Semua data dihapus', () => { S = JSON.parse(old); save(true); render(); });
+};
+
+/* ---------- Google login + Drive ---------- */
+let token = null, tokenExp = 0, tokenClient = null, pendingAfterToken = null;
+try { const t = JSON.parse(sessionStorage.getItem('kr.tok')); if (t && t.exp > Date.now()) { token = t.v; tokenExp = t.exp; } } catch {}
+const gReady = () => !!(window.google && google.accounts && google.accounts.oauth2);
+function initGoogle() {
+  if (!gReady() || !S.settings.clientId) return false;
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: S.settings.clientId, scope: SCOPE,
+    callback: async r => {
+      if (r.error) { toast('Login dibatalkan'); pendingAfterToken = null; return; }
+      token = r.access_token; tokenExp = Date.now() + (r.expires_in - 60) * 1000;
+      try { sessionStorage.setItem('kr.tok', JSON.stringify({ v: token, exp: tokenExp })); } catch {}
+      if (!S.settings.user) { try { S.settings.user = await (await gFetch('https://www.googleapis.com/oauth2/v3/userinfo')).json(); save(true); } catch {} }
+      renderMore();
+      const f = pendingAfterToken; pendingAfterToken = null; if (f) f();
+    }
+  });
+  return true;
+}
+function withToken(fn, interactive) {
+  if (token && tokenExp > Date.now()) return fn();
+  if (!tokenClient && !initGoogle()) { if (interactive) toast('Isi Google Client ID dulu'); return; }
+  if (!interactive) return; // tidak memunculkan popup diam-diam
+  pendingAfterToken = fn;
+  tokenClient.requestAccessToken({ prompt: S.settings.user ? '' : 'consent', login_hint: S.settings.user?.email });
+}
+async function gFetch(url, opt = {}) {
+  const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + token, ...(opt.headers||{}) } });
+  if (r.status === 401) { token = null; sessionStorage.removeItem('kr.tok'); throw new Error('Sesi Google habis, silakan masuk lagi'); }
+  if (!r.ok) throw new Error('Drive: ' + r.status + ' ' + (await r.text()).slice(0,120));
+  return r;
+}
+async function findBackup() {
+  const q = encodeURIComponent(`name='${BACKUP_NAME}' and trashed=false`);
+  const j = await (await gFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&orderBy=modifiedTime desc&fields=files(id,modifiedTime)`)).json();
+  return j.files?.[0];
+}
+let busy = false;
+async function backupNow(quiet) {
+  if (busy) return; busy = true; setSync('Menyimpan ke Drive…');
+  try {
+    const body = JSON.stringify(exportable()), f = await findBackup();
+    if (f) await gFetch(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body });
+    else {
+      const b = 'kr' + uid(), meta = JSON.stringify({ name: BACKUP_NAME, mimeType: 'application/json' });
+      await gFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method:'POST', headers:{'Content-Type':`multipart/related; boundary=${b}`},
+        body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--` });
+    }
+    S.settings.lastBackup = Date.now(); save(true); setSync('Tersimpan di Drive'); renderMore();
+    if (!quiet) toast('Backup tersimpan di Google Drive');
+  } catch (e) { setSync('Backup gagal'); toast(e.message); }
+  busy = false;
+}
+async function restoreNow() {
+  setSync('Mengambil dari Drive…');
+  try {
+    const f = await findBackup(); if (!f) { toast('Belum ada backup di Drive'); setSync(''); return; }
+    const d = await (await gFetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json();
+    const old = JSON.stringify(S); applyData(d); save(true); render(); setSync('');
+    toast(`Dipulihkan: ${S.tx.length} transaksi (${new Date(f.modifiedTime).toLocaleString('id-ID')})`, () => { S = JSON.parse(old); save(true); render(); });
+  } catch (e) { setSync(''); toast(e.message); }
+}
+let bkT;
+function scheduleBackup() {
+  if (!S.settings.user) return;
+  setSync('Perubahan belum di-backup');
+  clearTimeout(bkT); bkT = setTimeout(() => { if (token && tokenExp > Date.now() && navigator.onLine) backupNow(true); }, 4000);
+}
+function setSync(t) { $('#syncLbl').textContent = t; }
+
+$('#saveCid').onclick = () => { S.settings.clientId = $('#clientId').value.trim(); tokenClient = null; save(true); initGoogle(); renderMore(); toast('Client ID disimpan'); };
+$('#gLogin').onclick = () => withToken(() => { toast('Berhasil masuk'); backupNow(true); }, true);
+$('#gBackup').onclick = () => withToken(() => backupNow(), true);
+$('#gRestore').onclick = () => withToken(() => restoreNow(), true);
+$('#gLogout').onclick = () => {
+  if (token && gReady()) google.accounts.oauth2.revoke(token, () => {});
+  token = null; sessionStorage.removeItem('kr.tok'); S.settings.user = null; save(true); renderMore(); setSync(''); toast('Keluar dari akun Google. Data di HP tetap ada.');
+};
+$('#autoBk').onchange = e => { S.settings.autoBackup = e.target.checked; save(true); };
+window.addEventListener('online', () => { if (S.settings.user && S.settings.lastBackup < S.updatedAt) scheduleBackup(); });
+// tunggu skrip Google termuat
+let tries = 0; const gi = setInterval(() => { if (gReady() || ++tries > 40) { clearInterval(gi); initGoogle(); renderMore(); } }, 250);
+
+/* ---------- mulai ---------- */
+render();
+const h = location.hash.slice(1); if (TITLES[h]) go(h);
+if (S.settings.user && S.settings.lastBackup < S.updatedAt) setSync('Perubahan belum di-backup');
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}

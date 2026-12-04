@@ -1,0 +1,36 @@
+KEUANGAN RUMAH — PWA Android dengan login Google + backup Google Drive
+
+ISI FOLDER
+  index.html, app.js, sw.js, manifest.webmanifest, icon.svg, icon-192.png, icon-512.png
+
+1) HOSTING GRATIS (GitHub Pages)
+  - Buat akun github.com, buat repository baru, misalnya "keuangan".
+  - Upload semua file di folder ini (Add file > Upload files) > Commit.
+  - Settings > Pages > Source: "Deploy from a branch", branch main, folder / (root) > Save.
+  - Tunggu 1-2 menit. Alamatnya: https://NAMAANDA.github.io/keuangan/
+  (Bisa juga Netlify Drop: seret folder ini ke app.netlify.com/drop)
+
+2) GOOGLE CLIENT ID (sekali saja)
+  - console.cloud.google.com > buat project.
+  - APIs & Services > Library > Google Drive API > Enable.
+  - OAuth consent screen > External > isi nama app & email; tambahkan email Anda
+    (dan istri) di "Test users".
+  - Credentials > Create credentials > OAuth client ID > Web application.
+    Authorized JavaScript origins: https://NAMAANDA.github.io  (tanpa /keuangan)
+  - Salin Client ID > buka aplikasi > menu Akun > tempel > Simpan Client ID.
+
+3) PASANG DI ANDROID
+  - Buka alamat aplikasi di Chrome Android > menu ⋮ > "Tambahkan ke layar utama" / "Instal aplikasi".
+  - Ikon "Keuangan" muncul seperti aplikasi biasa dan bisa dibuka tanpa internet.
+
+4) BACKUP & PINDAH HP
+  - Menu Akun > Masuk dengan Google. Backup otomatis aktif (file KeuanganRumah_backup.json
+    di Google Drive Anda). Izin yang diminta hanya drive.file: aplikasi tidak bisa
+    membaca file Drive lain.
+  - Di HP lain: pasang aplikasi, masukkan Client ID yang sama, login, lalu "Pulihkan dari Drive".
+
+CATATAN
+  - Data utama tersimpan di HP (bisa offline). Drive adalah salinan cadangan.
+  - Jika dua HP mencatat bersamaan, backup terakhir yang menimpa. Untuk dipakai berdua,
+    sebaiknya satu HP jadi pencatat utama, atau pulihkan dulu sebelum mencatat.
+  - Sesi Google berlaku ±1 jam; setelah itu ketuk "Backup sekarang" untuk login ulang.
