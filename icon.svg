@@ -1,1 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16946a"/><stop offset="1" stop-color="#0a3f2c"/></linearGradient></defs><rect width="512" height="512" fill="url(#g)"/><path d="M256 104 92 232v176h120V300h88v108h120V232z" fill="#e7f5ee"/><circle cx="256" cy="226" r="46" fill="#12805a"/><text x="256" y="244" text-anchor="middle" font-family="Arial" font-weight="700" font-size="52" fill="#fff">Rp</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d6f3e4"/><stop offset="1" stop-color="#9edcbf"/></linearGradient>
+<linearGradient id="ph" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2fa268"/><stop offset="1" stop-color="#14613a"/></linearGradient>
+<linearGradient id="sc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf9f1"/><stop offset="1" stop-color="#ebe6d4"/></linearGradient>
+<linearGradient id="cd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4cc082"/><stop offset="1" stop-color="#22854f"/></linearGradient>
+<linearGradient id="wl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34a866"/><stop offset="1" stop-color="#1a6f42"/></linearGradient>
+<linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b9a5b"/><stop offset="1" stop-color="#155c36"/></linearGradient>
+<linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#d9a527"/></linearGradient>
+<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0d4a2b" flood-opacity=".28"/></filter>
+</defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<g transform="translate(18 22) scale(.93)">
+ <!-- HP dengan grafik -->
+ <g filter="url(#sh)" transform="rotate(9 370 180)">
+  <rect x="292" y="34" width="160" height="290" rx="30" fill="url(#ph)"/>
+  <rect x="306" y="50" width="132" height="258" rx="20" fill="url(#sc)"/>
+  <rect x="348" y="60" width="48" height="10" rx="5" fill="#155c36"/>
+  <rect x="322" y="170" width="22" height="44" rx="5" fill="#2fa268"/>
+  <rect x="354" y="146" width="22" height="68" rx="5" fill="#2fa268"/>
+  <rect x="386" y="120" width="22" height="94" rx="5" fill="#2fa268"/>
+  <path d="M320 150 L352 118 L374 134 L414 88" fill="none" stroke="#1a6f42" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M392 84 L418 82 L416 108" fill="none" stroke="#1a6f42" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+ </g>
+ <!-- kartu keluar dari dompet -->
+ <g filter="url(#sh)" transform="rotate(-10 170 260)">
+  <rect x="66" y="186" width="212" height="136" rx="20" fill="url(#cd)"/>
+  <rect x="66" y="212" width="212" height="10" fill="#ffffff26"/>
+  <rect x="88" y="232" width="42" height="32" rx="7" fill="url(#gd)"/>
+  <path d="M88 248h42M109 232v32" stroke="#c18f1c" stroke-width="2.5"/>
+  <circle cx="230" cy="248" r="14" fill="#f2bd3c"/><circle cx="249" cy="248" r="14" fill="#ef6b4a" opacity=".9"/>
+ </g>
+ <!-- dompet -->
+ <g filter="url(#sh)">
+  <rect x="52" y="272" width="356" height="196" rx="42" fill="url(#wl)"/>
+  <rect x="70" y="290" width="320" height="160" rx="30" fill="none" stroke="#ffffff40" stroke-width="3" stroke-dasharray="10 9"/>
+  <path d="M300 322 h112 a22 22 0 0 1 22 22 v58 a22 22 0 0 1 -22 22 h-112 a26 26 0 0 1 -26 -26 v-50 a26 26 0 0 1 26 -26z" fill="url(#fl)"/>
+  <circle cx="328" cy="373" r="15" fill="url(#gd)"/>
+  <rect x="70" y="280" width="160" height="14" rx="7" fill="#ffffff2e"/>
+ </g>
+</g>
+</svg>
