@@ -112,11 +112,28 @@ const TITLES = { home:'Keuangan Rumah', tx:'Transaksi', bud:'Anggaran', more:'Ak
 function go(v) {
   $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-'+v));
   $$('.nav [data-v]').forEach(x => x.classList.toggle('on', x.dataset.v === v));
-  $('#title').textContent = TITLES[v]; window.scrollTo(0,0);
+  setTitle(v); window.scrollTo(0,0);
   if (location.hash !== '#'+v) history.replaceState(null,'','#'+v);
 }
 $$('.nav [data-v]').forEach(b => b.onclick = () => go(b.dataset.v));
 $('#fab').onclick = () => openTx();
+let view = 'home';
+function setTitle(v) {
+  view = v; const h = new Date().getHours();
+  const sapa = h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam';
+  $('#greet').textContent = v === 'home' ? sapa + ',' : '';
+  $('#title').textContent = v === 'home' ? (meName() || 'Keuangan Rumah') : TITLES[v];
+}
+document.addEventListener('click', e => {
+  const n = e.target.closest('[data-new]');
+  if (n) { openTx(); const b = $(`#seg [data-t="${n.dataset.new}"]`); if (b) b.click(); return; }
+  const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go);
+});
+$('#fTabs').onclick = e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  $$('#fTabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('#fType').value = b.dataset.f; renderTx();
+};
 $('#avatarBtn').onclick = () => go('more');
 
 /* ---------- render ---------- */
@@ -126,7 +143,7 @@ function txRow(t) {
   const sub = (t.type === 'tf' ? `${a?.name||'?'} → ${to?.name||'?'}` : (a?.name||'') + (t.note ? ' · ' + t.note : '')) + (S.settings.fileId && t.by && t.by !== me() && t.byName ? ' · oleh ' + t.byName : '');
   const col = t.type === 'tf' ? '#6c8ebf' : (c?.color || '#7d8a99');
   const sign = t.type === 'in' ? '+' : t.type === 'out' ? '−' : '';
-  return `<div class="tx" data-id="${esc(t.id)}"><div class="ic" style="background:${esc(col)}">${esc(name.slice(0,1).toUpperCase())}</div>
+  return `<div class="tx" data-id="${esc(t.id)}"><div class="ic" style="background:${esc(col)}1f;color:${esc(col)}">${esc(name.slice(0,1).toUpperCase())}</div>
     <div class="t"><b>${esc(name)}</b><small>${esc(sub)}</small></div><div class="a ${t.type} num">${sign}${esc(rp(t.amount))}</div></div>`;
 }
 const sorted = () => [...S.tx].sort((a,b) => b.date.localeCompare(a.date) || b.created - a.created);
@@ -156,13 +173,13 @@ function drawFlow() {
   const ks = []; for (let i=5;i>=0;i--) ks.push(shiftMonth(cur,-i));
   const d = ks.map(k => monthSum(k));
   const max = Math.max(1, ...d.map(x => Math.max(x.i,x.o)));
-  const gw = W/6, bw = Math.min(16, gw/4), base = H-20;
+  const gw = W/6, bw = Math.min(14, gw/4), base = H-22;
   let s = '';
   d.forEach((x,i) => {
     const cx = gw*i + gw/2, hi = x.i/max*(base-8), ho = x.o/max*(base-8);
-    s += `<rect x="${cx-bw-1}" y="${base-hi}" width="${bw}" height="${hi}" rx="3" fill="#7cf0b6"/>`;
-    s += `<rect x="${cx+1}" y="${base-ho}" width="${bw}" height="${ho}" rx="3" fill="#ff9ab5"/>`;
-    s += `<text x="${cx}" y="${H-4}" text-anchor="middle" font-size="11" fill="${ks[i]===cur?'#fff':'#ffffffaa'}" font-weight="${ks[i]===cur?700:400}">${BULAN[+ks[i].slice(5)-1].slice(0,3)}</text>`;
+    s += `<rect x="${cx-bw-1}" y="${base-hi}" width="${bw}" height="${hi}" rx="3" fill="var(--pri)" opacity="${ks[i]===cur?1:.55}"/>`;
+    s += `<rect x="${cx+1}" y="${base-ho}" width="${bw}" height="${ho}" rx="3" fill="var(--out)" opacity="${ks[i]===cur?1:.45}"/>`;
+    s += `<text x="${cx}" y="${H-4}" text-anchor="middle" font-size="11" fill="${ks[i]===cur?'var(--ink)':'var(--mute)'}" font-weight="${ks[i]===cur?700:400}">${BULAN[+ks[i].slice(5)-1].slice(0,3)}</text>`;
   });
   flow.innerHTML = s;
 }
@@ -183,7 +200,11 @@ document.addEventListener('click', e => { const r = e.target.closest('.tx'); if 
 
 function renderBud() {
   const m = monthSum(cur);
-  $('#budList').innerHTML = `<div class="muted" style="padding:10px 0">${esc(ymLabel(cur))}</div>` + S.categories.filter(c=>c.type==='out').map(c => {
+  const outs = S.categories.filter(c=>c.type==='out');
+  const totLim = outs.reduce((s,c)=>s+(Number(S.budgets[c.id])||0),0), totUsed = outs.reduce((s,c)=>s+(Number(S.budgets[c.id])?(m.byCat[c.id]||0):0),0);
+  const tp = totLim ? Math.min(100, totUsed/totLim*100) : 0;
+  $('#budSum').innerHTML = `<small>Anggaran ${esc(ymLabel(cur))}</small><b class="num">${esc(rp(totLim))}</b><div class="bar"><i style="width:${tp}%"></i></div><div class="row"><span class="sp num">Terpakai ${esc(rp(totUsed))}</span><span class="num">${totLim ? (totUsed<=totLim ? 'Sisa '+esc(rp(totLim-totUsed)) : 'Lebih '+esc(rp(totUsed-totLim))) : 'Belum ada batas'}</span></div>`;
+  $('#budList').innerHTML = '' + S.categories.filter(c=>c.type==='out').map(c => {
     const lim = Number(S.budgets[c.id])||0, used = m.byCat[c.id]||0, p = lim ? used/lim : 0;
     const cls = p > 1 ? 'over' : p >= .8 ? 'warn' : '';
     return `<div class="bud"><div class="row"><b class="sp">${esc(c.name)}</b><input inputmode="numeric" data-bud="${esc(c.id)}" value="${lim ? lim.toLocaleString('id-ID') : ''}" placeholder="Batas" aria-label="Batas ${esc(c.name)}"></div>
@@ -214,6 +235,10 @@ function renderMore() {
   $('#gLogin').disabled = !S.settings.clientId || (!g && !useRedirect());
   $('#autoBk').checked = !!S.settings.autoBackup;
   $('#clientId').value = S.settings.clientId;
+  const pic = u?.picture ? `<img alt="" src="${esc(u.picture)}" referrerpolicy="no-referrer">` : esc((u?.name||u?.email||'K').slice(0,1).toUpperCase());
+  $('#profAv').innerHTML = pic; $('#profName').textContent = u ? (u.name || u.email) : 'Keuangan Rumah';
+  $('#profMail').textContent = u ? (u.email || '') : 'Belum masuk akun Google';
+  if (view === 'home') setTitle('home');
   const av = $('#avatarBtn');
   av.innerHTML = u?.picture ? `<img alt="" src="${esc(u.picture)}" referrerpolicy="no-referrer">` : esc((u?.name||u?.email||'?').slice(0,1).toUpperCase());
   $('#accMgr').innerHTML = S.accounts.map(a => `<div class="mrow"><span>${esc(a.name)}</span><span class="muted num">Awal ${esc(rp(a.initial||0))}</span><button class="btn" data-ea="${esc(a.id)}">Ubah</button></div>`).join('');
@@ -529,6 +554,7 @@ setInterval(autoSync, 60000);
 let tries = 0; const gi = setInterval(() => { if (gReady() || ++tries > 40) { clearInterval(gi); initGoogle(); renderMore(); } }, 250);
 
 /* ---------- mulai ---------- */
+setTitle('home');
 render();
 handleJoin();
 const wasRedirect = handleRedirect();

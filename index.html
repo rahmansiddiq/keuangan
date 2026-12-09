@@ -4,56 +4,63 @@
 <meta charset="utf-8">
 <meta name="google-site-verification" content="5jjvEG7lugukEDqBNjoAxtimgd0PgAoCMPzPt_lq9Rs" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a2540">
+<meta name="theme-color" content="#f6f8f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1512" media="(prefers-color-scheme: dark)">
 <title>Keuangan Rumah</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: tenang, rapi, seperti buku kas rumah tangga yang bagus
-   IDEA: buku kas + dompet — angka saldo besar di atas, catatan harian di bawah
-   PICTURE: kartu saldo biru laut dengan grafik arus kas, donat kategori
-   COLOUR/TYPE: deep sea #0a2540, sky #8fd3ff, pink #ff5c8a; Hanken Grotesk
-   LAYOUT: satu kolom mobile, navigasi bawah, lembar (sheet) untuk input */
-:root{color-scheme:light dark;--sea:#0a2540;--sky:#8fd3ff;--pink:#ff5c8a;--green:#2bb673;
---bg:light-dark(#f4f7fb,#06182b);--card:light-dark(#ffffff,#0e2a47);--ink:light-dark(#0a2540,#eaf4ff);
---mute:light-dark(#5b6b80,#9fb3c8);--line:light-dark(#dde5ee,#1d3b5c);--in:light-dark(#11865a,#5ee0a0);--out:light-dark(#d23a64,#ff7fa1)}
+/* Tema hijau segar: latar putih kehijauan, kartu putih membulat, kartu saldo hijau tua,
+   ikon kategori berwarna lembut, tab berbentuk pil. Font: Plus Jakarta Sans. */
+:root{color-scheme:light dark;
+--g9:#0a3f2c;--g7:#0f6b4a;--g:#12805a;--g3:#7fd3a8;
+--bg:light-dark(#f6f8f7,#0c1512);--card:light-dark(#ffffff,#15211c);--ink:light-dark(#12211b,#e8f1ec);
+--mute:light-dark(#6b7a73,#93a59c);--line:light-dark(#e6ece9,#22332c);--mint:light-dark(#e7f5ee,#173a2c);
+--pri:light-dark(#12805a,#3fbf86);--in:light-dark(#12805a,#5fd69c);--out:light-dark(#d6424a,#ff8a8f);
+--shadow:0 1px 2px #0f2a1f0f,0 8px 24px -12px #0f2a1f26}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-header.top{background:var(--sea);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 18px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
-header.top h1{font-size:19px;font-weight:600;margin:0;flex:1}
-.avatar{width:36px;height:36px;border-radius:50%;background:#ffffff22;display:grid;place-items:center;font-weight:700;border:0;color:#fff;cursor:pointer;overflow:hidden;padding:0}
+header.top{background:var(--bg);padding:calc(env(safe-area-inset-top) + 14px) 18px 10px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header.top .ttl{flex:1}
+header.top small{display:block;color:var(--pri);font-size:13px;font-weight:600}
+header.top h1{font-size:20px;font-weight:700;margin:0;letter-spacing:-.01em;line-height:1.25}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--mint);color:var(--pri);display:grid;place-items:center;font-weight:700;border:2px solid var(--card);box-shadow:var(--shadow);cursor:pointer;overflow:hidden;padding:0}
 .avatar img{width:100%;height:100%;object-fit:cover}
-.sync{font-size:12px;opacity:.8}
-main{max-width:720px;margin:0 auto;padding:0 14px calc(96px + env(safe-area-inset-bottom))}
+.sync{font-size:12px;color:var(--mute)}
+main{max-width:720px;margin:0 auto;padding:0 16px calc(100px + env(safe-area-inset-bottom))}
 .view{display:none}.view.on{display:block}
-h2{font-size:22px;margin:22px 4px 10px;font-weight:600}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:10px 0}
-.muted{color:var(--mute);font-size:14px}
+h2{font-size:17px;margin:24px 2px 10px;font-weight:700}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.head h2{margin-bottom:10px}
+.link{background:none;border:0;color:var(--pri);font-weight:600;font-size:13px;cursor:pointer;min-height:36px;padding:0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:10px 0;box-shadow:var(--shadow)}
+.muted{color:var(--mute);font-size:13px}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .sp{flex:1}
-.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
-.btn.pri{background:var(--sea);color:#fff;border-color:var(--sea)}
-:root[data-theme=dark] .btn.pri,.btn.pri.sky{background:var(--sky);color:var(--sea);border-color:var(--sky)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.pri{background:var(--sky);color:var(--sea);border-color:var(--sky)}}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;font-size:14px}
+.btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
 .btn.danger{color:var(--out)}
-.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.nav button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
-.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
-.chip.on{background:var(--sea);color:#fff;border-color:var(--sea)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,.nav button:focus-visible{outline:3px solid var(--g3);outline-offset:2px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:13px;font-weight:600}
+.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.pills{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);padding:4px;border-radius:999px;overflow-x:auto}
+.pills button{flex:1;min-height:38px;border:0;border-radius:999px;background:none;cursor:pointer;font-weight:600;font-size:13px;color:var(--mute);white-space:nowrap;padding:0 12px}
+.pills button.on{background:var(--pri);color:#fff}
 </style>
 </head>
 <body>
 <header class="top">
-  <h1 id="title">Keuangan Rumah</h1>
+  <div class="ttl"><small id="greet"></small><h1 id="title">Keuangan Rumah</h1></div>
   <span class="sync" id="syncLbl"></span>
   <button class="avatar" id="avatarBtn" aria-label="Akun Google">?</button>
 </header>
@@ -61,92 +68,130 @@ h2{font-size:22px;margin:22px 4px 10px;font-weight:600}
 <main>
 <!-- ===================== BERANDA ===================== -->
 <style>
-.hero{background:var(--sea);color:#fff;border-radius:20px;padding:20px;margin-top:14px;position:relative;overflow:hidden}
-.hero .lbl{font-size:14px;opacity:.8}
-.hero .big{font-size:clamp(32px,9vw,46px);font-weight:300;line-height:1.05;margin:4px 0 14px}
-.hero .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.hero .two div{background:#ffffff14;border-radius:12px;padding:10px 12px}
-.hero .two b{display:block;font-size:18px;font-weight:600}
-.hero .in b{color:#7cf0b6}.hero .out b{color:#ff9ab5}
-.fig{position:relative;height:150px;margin-top:14px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
-.monthnav{display:flex;align-items:center;gap:6px;margin:16px 0 0}
-.monthnav b{flex:1;text-align:center;font-size:17px}
-.iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:20px}
-.donut{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center}
-@media(max-width:420px){.donut{grid-template-columns:minmax(0,1fr)}.donut svg{margin:0 auto}}
-.leg{display:grid;gap:6px;font-size:14px}
-.leg div{display:flex;gap:8px;align-items:center}.leg i{width:10px;height:10px;border-radius:3px;flex:none}
+.monthnav{display:flex;align-items:center;gap:6px;margin:6px 0 0;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
+.monthnav b{flex:1;text-align:center;font-size:14px}
+.iconbtn{width:38px;height:38px;border-radius:50%;border:0;background:var(--mint);color:var(--pri);cursor:pointer;font-size:20px;line-height:1}
+.hero{background:radial-gradient(120% 90% at 100% 0%,#1d9a6c 0%,transparent 55%),linear-gradient(150deg,var(--g7),var(--g9));color:#fff;border-radius:22px;padding:20px;margin-top:14px;position:relative;overflow:hidden;box-shadow:0 18px 34px -18px #0a3f2ccc}
+.hero::after{content:"";position:absolute;right:-38px;top:18px;width:150px;height:96px;border-radius:16px;background:linear-gradient(135deg,#ffffff2e,#ffffff08);border:1px solid #ffffff30;transform:rotate(-12deg)}
+.hero .lbl{font-size:13px;opacity:.85;position:relative;z-index:1}
+.hero .big{font-size:clamp(30px,9vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:4px 0 16px;position:relative;z-index:1}
+.hero .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;position:relative;z-index:1}
+.hero .two div{background:#ffffff1a;border:1px solid #ffffff1f;border-radius:14px;padding:10px 12px}
+.hero .two b{display:block;font-size:16px;font-weight:700}
+.hero .two .lbl{display:flex;align-items:center;gap:6px;font-size:12px}
+.hero .two .lbl::before{content:"";width:18px;height:18px;border-radius:50%;flex:none;background:#ffffff2a center/12px no-repeat}
+.hero .in .lbl::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ff0c6' stroke-width='3'%3E%3Cpath d='M12 5v14M5 12l7 7 7-7'/%3E%3C/svg%3E")}
+.hero .out .lbl::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffb3b7' stroke-width='3'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E")}
+.hero .in b{color:#b5f5d4}.hero .out b{color:#ffc9cc}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.quick button{background:none;border:0;cursor:pointer;display:grid;justify-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink);padding:4px 0}
+.quick span{width:52px;height:52px;border-radius:16px;background:var(--mint);color:var(--pri);display:grid;place-items:center}
+.quick svg{width:22px;height:22px}
+.fig{position:relative;height:160px;margin-top:6px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.keys{display:flex;gap:14px;font-size:12px;color:var(--mute)}
+.keys i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.donut{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:center}
+@media(max-width:400px){.donut{grid-template-columns:minmax(0,1fr)}.donut svg{margin:0 auto}}
+.leg{display:grid;gap:8px;font-size:13px}
+.leg div{display:flex;gap:8px;align-items:center}.leg i{width:10px;height:10px;border-radius:50%;flex:none}
 .leg span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.acc{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
-.acc .card{flex:0 0 160px;scroll-snap-align:start;margin:0}
-.acc b{display:block;font-size:17px}
+.acc{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;margin:0 -2px}
+.acc .card{flex:0 0 150px;scroll-snap-align:start;margin:0;display:grid;gap:2px}
+.acc .card::before{content:"";width:34px;height:34px;border-radius:11px;margin-bottom:8px;background:var(--mint) center/18px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2312805a' stroke-width='2'%3E%3Crect x='3' y='6' width='18' height='13' rx='3'/%3E%3Cpath d='M16 12h2M3 10h18'/%3E%3C/svg%3E")}
+.acc b{display:block;font-size:16px}
 </style>
 <section class="view on" id="v-home">
   <div class="monthnav"><button class="iconbtn" data-m="-1" aria-label="Bulan sebelumnya">‹</button><b id="monthLbl"></b><button class="iconbtn" data-m="1" aria-label="Bulan berikutnya">›</button></div>
   <div class="hero">
     <div class="lbl">Total saldo semua dompet</div>
     <div class="big num" id="totBal">Rp0</div>
-    <div class="two"><div class="in"><span class="lbl">Pemasukan bulan ini</span><b class="num" id="mIn">Rp0</b></div><div class="out"><span class="lbl">Pengeluaran bulan ini</span><b class="num" id="mOut">Rp0</b></div></div>
-    <div class="fig"><svg id="flow" aria-label="Arus kas 6 bulan"></svg></div>
+    <div class="two"><div class="in"><span class="lbl">Pemasukan</span><b class="num" id="mIn">Rp0</b></div><div class="out"><span class="lbl">Pengeluaran</span><b class="num" id="mOut">Rp0</b></div></div>
   </div>
+  <div class="quick">
+    <button data-new="in"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg></span>Pemasukan</button>
+    <button data-new="out"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V8M6 14l6-6 6 6M5 4h14"/></svg></span>Pengeluaran</button>
+    <button data-new="tf"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></span>Transfer</button>
+    <button data-go="bud"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 5"/></svg></span>Anggaran</button>
+  </div>
+  <div class="head"><h2>Arus kas 6 bulan</h2><div class="keys"><span><i style="background:var(--pri)"></i>Masuk</span><span><i style="background:var(--out)"></i>Keluar</span></div></div>
+  <div class="card" style="margin-top:0"><div class="fig"><svg id="flow" aria-label="Arus kas 6 bulan"></svg></div></div>
   <h2>Dompet</h2>
   <div class="acc" id="accList"></div>
   <h2>Pengeluaran per kategori</h2>
   <div class="card donut"><svg id="donut" width="150" height="150" viewBox="0 0 150 150"></svg><div class="leg" id="legend"></div></div>
-  <h2>Transaksi terakhir</h2>
-  <div class="card" id="recent" style="padding:4px 16px"></div>
+  <div class="head"><h2>Transaksi terakhir</h2><button class="link" data-go="tx">Lihat semua</button></div>
+  <div class="card" id="recent" style="padding:4px 16px;margin-top:0"></div>
 </section>
 
 <!-- ===================== TRANSAKSI ===================== -->
 <style>
 .tx{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .tx:last-child{border-bottom:0}
-.tx .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:15px}
-.tx .t{flex:1;overflow:hidden}.tx .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tx .t small{color:var(--mute);font-size:13px}
-.tx .a{font-weight:600}.a.in{color:var(--in)}.a.out{color:var(--out)}.a.tf{color:var(--mute)}
-.day{font-size:13px;color:var(--mute);margin:16px 4px 4px;display:flex}
+.tx .ic{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-weight:800;flex:none;font-size:16px}
+.tx .t{flex:1;overflow:hidden}.tx .t b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .t small{color:var(--mute);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .a{font-weight:700;font-size:14px}.a.in{color:var(--in)}.a.out{color:var(--ink)}.a.tf{color:var(--mute)}
+.day{font-size:13px;color:var(--mute);font-weight:600;margin:18px 2px 6px;display:flex}
 .day span:first-child{flex:1}
-input.search,select.f{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px}
-input.search{flex:1 1 180px}
+.searchbox{position:relative;margin:4px 0 10px}
+.searchbox svg{position:absolute;left:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:var(--mute)}
+input.search{width:100%;min-height:46px;border-radius:999px;border:1px solid var(--line);background:var(--card);padding:0 16px 0 42px;font-size:15px}
 .empty{text-align:center;color:var(--mute);padding:28px 10px}
 </style>
 <section class="view" id="v-tx">
-  <h2>Transaksi</h2>
-  <div class="row"><input class="search" id="q" type="search" placeholder="Cari catatan atau kategori"><select class="f" id="fType" aria-label="Filter jenis"><option value="">Semua</option><option value="in">Pemasukan</option><option value="out">Pengeluaran</option><option value="tf">Transfer</option></select></div>
+  <div class="searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="search" id="q" type="search" placeholder="Cari catatan atau kategori" aria-label="Cari transaksi"></div>
+  <input type="hidden" id="fType" value="">
+  <div class="pills" id="fTabs" role="tablist" aria-label="Filter jenis"><button class="on" data-f="">Semua</button><button data-f="in">Pemasukan</button><button data-f="out">Pengeluaran</button><button data-f="tf">Transfer</button></div>
   <div id="txList"></div>
 </section>
 
 <!-- ===================== ANGGARAN ===================== -->
 <style>
-.bud{padding:12px 0;border-bottom:1px solid var(--line)}.bud:last-child{border:0}
-.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:8px}
-.bar i{display:block;height:100%;border-radius:6px;background:var(--green)}
-.bar i.warn{background:#f2a516}.bar i.over{background:var(--pink)}
-.bud input{width:140px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;text-align:right;font-size:16px}
+.budsum{background:linear-gradient(150deg,var(--g7),var(--g9));color:#fff;border-radius:22px;padding:20px;margin-top:6px;box-shadow:0 18px 34px -18px #0a3f2ccc}
+.budsum small{opacity:.85;font-size:13px}
+.budsum b{display:block;font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0 14px}
+.budsum .bar{background:#ffffff33;height:8px}.budsum .bar i{background:#fff}
+.budsum .row{margin-top:10px;font-size:13px}
+.bud{padding:14px 0;border-bottom:1px solid var(--line)}.bud:last-child{border:0}
+.bud b{font-size:14px}
+.bar{height:8px;border-radius:99px;background:var(--mint);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--pri)}
+.bar i.warn{background:#f2a516}.bar i.over{background:var(--out)}
+.bud input{width:130px;min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--bg);padding:0 14px;text-align:right;font-size:15px}
+.tip{display:flex;gap:12px;align-items:flex-start;background:var(--mint);border-radius:16px;padding:14px 16px;margin:12px 0;font-size:13px}
+.tip b{display:block;color:var(--pri);font-size:14px}
 </style>
 <section class="view" id="v-bud">
-  <h2>Anggaran bulanan</h2>
-  <p class="muted" style="margin:0 4px">Isi batas per kategori. Bar berubah kuning di 80% dan merah bila terlampaui.</p>
+  <div class="budsum" id="budSum"></div>
+  <div class="tip"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--pri);flex:none"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><div><b>Cara pakai</b>Isi batas per kategori. Bar berubah kuning di 80% dan merah bila terlampaui.</div></div>
+  <h2>Batas per kategori</h2>
   <div class="card" id="budList" style="padding:4px 16px"></div>
 </section>
 
 <!-- ===================== LAINNYA / PENGATURAN ===================== -->
 <style>
-.set h3{margin:0 0 6px;font-size:17px}
+.prof{display:flex;align-items:center;gap:14px;background:linear-gradient(150deg,var(--g7),var(--g9));color:#fff;border-radius:22px;padding:18px;margin-top:6px;box-shadow:0 18px 34px -18px #0a3f2ccc}
+.pav{width:56px;height:56px;border-radius:50%;background:#ffffff26;display:grid;place-items:center;font-size:22px;font-weight:800;overflow:hidden;flex:none;border:2px solid #ffffff55}
+.pav img{width:100%;height:100%;object-fit:cover}
+.prof b{display:block;font-size:17px}.prof small{opacity:.85;font-size:13px;overflow-wrap:anywhere}
+.set h3{margin:0 0 6px;font-size:16px}
 .set p{margin:0 0 12px}
-.set label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
-.set input[type=text],.set textarea{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px}
+.set label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.set input[type=text],.set textarea{width:100%;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:10px 14px;font-size:15px}
 .switch{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
-.switch input{width:22px;height:22px}
-ol.guide{padding-left:20px;margin:6px 0;font-size:15px}ol.guide li{margin:4px 0}
-code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere;font-size:14px}
-.mrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.mrow:last-child{border:0}
-.mrow i{width:14px;height:14px;border-radius:4px;flex:none}
+.set label.switch{color:var(--ink);font-size:14px}
+.switch input{width:20px;height:20px;accent-color:var(--pri)}
+ol.guide{padding-left:20px;margin:6px 0;font-size:14px}ol.guide li{margin:4px 0}
+summary{cursor:pointer;color:var(--pri);font-weight:600;min-height:36px;display:flex;align-items:center}
+code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere;font-size:13px}
+.mrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.mrow:last-child{border:0}
+.mrow i{width:14px;height:14px;border-radius:50%;flex:none}
 .mrow span{flex:1}
+.mrow .btn{min-height:36px;padding:0 14px;font-size:13px}
 </style>
 <section class="view set" id="v-more">
-  <h2>Akun Google &amp; Sinkron</h2>
+  <div class="prof" id="profCard"><div class="pav" id="profAv">?</div><div><b id="profName">Keuangan Rumah</b><small id="profMail">Belum masuk akun Google</small></div></div>
+  <h2>Akun Google &amp; sinkron</h2>
   <div class="card" id="gCard">
     <div id="gState"></div>
     <div class="row" style="margin-top:12px">
@@ -193,7 +238,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhe
       <p class="muted">Aplikasi hanya meminta izin <code>drive.file</code>, jadi ia hanya bisa melihat file backup yang dibuatnya sendiri, bukan isi Drive Anda yang lain.</p>
     </details>
   </div>
-  <h2>Dompet</h2>
+  <h2>Kelola dompet</h2>
   <div class="card" id="accMgr" style="padding:4px 16px"></div>
   <div class="row"><button class="btn" id="addAcc">+ Tambah dompet</button></div>
   <h2>Kategori</h2>
@@ -214,12 +259,11 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhe
 
 <!-- ===================== NAV + FAB ===================== -->
 <style>
-.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:6}
-.nav button{background:none;border:0;min-height:60px;display:grid;place-items:center;gap:2px;font-size:12px;color:var(--mute);cursor:pointer;padding:6px 0}
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom);z-index:6;box-shadow:0 -8px 24px -16px #0f2a1f33}
+.nav button{background:none;border:0;min-height:62px;display:grid;place-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);cursor:pointer;padding:8px 0 6px}
 .nav button svg{width:22px;height:22px}
-.nav button.on{color:var(--ink);font-weight:700}
-.nav .fab{display:grid;place-items:center}
-.nav .fab span{width:54px;height:54px;border-radius:18px;background:var(--pink);color:#fff;display:grid;place-items:center;font-size:30px;line-height:1;margin-top:-22px;box-shadow:0 6px 18px #ff5c8a66}
+.nav button.on{color:var(--pri)}
+.nav .fab span{width:56px;height:56px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:30px;line-height:1;margin-top:-26px;box-shadow:0 10px 22px -6px #12805a99;border:4px solid var(--card)}
 </style>
 <nav class="nav">
   <button data-v="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</button>
@@ -231,24 +275,26 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhe
 
 <!-- ===================== SHEET (form) ===================== -->
 <style>
-.scrim{position:fixed;inset:0;background:#0008;z-index:10;display:none}
+.scrim{position:fixed;inset:0;background:#0a1a1399;z-index:10;display:none}
 .scrim.on{display:block}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));z-index:11;transform:translateY(105%);transition:transform .22s ease;max-width:720px;margin:0 auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--card);border-radius:26px 26px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));z-index:11;transform:translateY(105%);transition:transform .24s ease;max-width:720px;margin:0 auto}
+.sheet::before{content:"";display:block;width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
 .sheet.on{transform:none}
-.sheet h3{margin:0 0 12px;font-size:20px}
-.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--bg);padding:4px;border-radius:14px}
-.seg button{min-height:42px;border:0;border-radius:10px;background:none;cursor:pointer;font-weight:600}
-.seg button.on[data-t=out]{background:var(--pink);color:#fff}.seg button.on[data-t=in]{background:var(--green);color:#fff}.seg button.on[data-t=tf]{background:var(--sea);color:#fff}
-.amt{width:100%;font-size:34px;font-weight:300;border:0;border-bottom:2px solid var(--line);background:none;padding:10px 0;margin:12px 0 4px;text-align:left}
-.amt:focus{outline:none;border-color:var(--sky)}
-.fld{display:block;margin-top:12px}.fld span{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
-.fld input,.fld select,.fld textarea{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.sheet h3{margin:0 0 12px;font-size:18px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--bg);padding:4px;border-radius:999px}
+.seg button{min-height:40px;border:0;border-radius:999px;background:none;cursor:pointer;font-weight:600;font-size:13px;color:var(--mute)}
+.seg button.on{color:#fff}
+.seg button.on[data-t=out]{background:var(--out)}.seg button.on[data-t=in]{background:var(--pri)}.seg button.on[data-t=tf]{background:#4f6fa8}
+.amt{width:100%;font-size:34px;font-weight:800;letter-spacing:-.02em;border:0;border-bottom:2px solid var(--line);background:none;padding:10px 0;margin:12px 0 4px;text-align:left}
+.amt:focus{outline:none;border-color:var(--pri)}
+.fld{display:block;margin-top:12px}.fld span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.fld input,.fld select,.fld textarea{width:100%;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:15px}
 .fld textarea{padding:10px 12px;min-height:70px}
 .cats{display:flex;flex-wrap:wrap;gap:6px}
 .cats .chip.on{color:#fff}
 .two-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--sea);color:#fff;padding:12px 16px;border-radius:12px;z-index:20;display:none;align-items:center;gap:12px;max-width:92vw;font-size:15px;box-shadow:0 8px 24px #0005}
-.toast.on{display:flex}.toast button{background:none;border:0;color:var(--sky);font-weight:700;cursor:pointer;min-height:36px}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#12211b;color:#fff;padding:12px 18px;border-radius:999px;z-index:20;display:none;align-items:center;gap:12px;max-width:92vw;font-size:14px;box-shadow:0 8px 24px #0005}
+.toast.on{display:flex}.toast button{background:none;border:0;color:var(--g3);font-weight:700;cursor:pointer;min-height:36px}
 </style>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"></div>
