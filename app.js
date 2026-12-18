@@ -551,7 +551,11 @@ function confetti() {
   requestAnimationFrame(frame);
 }
 
-function render() { renderHome(); renderTx(); renderBud(); renderRekap(); renderGoals(); renderMore(); }
+function render() {
+  for (const f of [renderHome, renderTx, renderBud, renderRekap, renderGoals, renderMore]) {
+    try { f(); } catch (e) { console.error(f.name, e); toast('Ada bagian yang gagal tampil (' + f.name + '). Tutup lalu buka ulang aplikasi.'); }
+  }
+}
 
 /* ---------- sheet: transaksi ---------- */
 const sheet = $('#sheet'), scrim = $('#scrim');
