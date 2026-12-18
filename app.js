@@ -333,7 +333,6 @@ function renderRekap() {
     if (showMv && !rType) row += `<td class="num hs">${m.mv ? esc(rpShortFull(m.mv)) : '–'}</td>`;
     if (!rType) row += `<td class="num hs">${m.bal != null ? esc(rpShortFull(m.bal)) : '–'}</td>`;
     row += '</tr>';
-    if (rOpen === m.k) row += `<tr class="det"><td colspan="${colN}">${catBreak(m)}</td></tr>`;
     return row;
   }).join('');
   const foot = `<tfoot><tr><td>Total</td>${rType !== 'out' ? `<td class="num pos">${esc(rpShortFull(tot.i))}</td>` : ''}${rType !== 'in' ? `<td class="num neg">${esc(rpShortFull(tot.o))}</td>` : ''}${!rType ? `<td class="num">${esc(rpShortFull(tot.i - tot.o))}</td>` : ''}${showMv && !rType ? `<td class="num hs">${esc(rpShortFull(tot.mv))}</td>` : ''}${!rType ? `<td class="hs"></td>` : ''}</tr></tfoot>`;
@@ -354,7 +353,112 @@ function catBreak(m) {
   const html = (rType !== 'out' ? part('Pemasukan', m.cin) : '') + (rType !== 'in' ? part('Pengeluaran', m.cout) : '');
   return html || '<div class="muted">Tidak ada transaksi di bulan ini.</div>';
 }
-$('#rTable').onclick = e => { const r = e.target.closest('tr.m'); if (!r) return; rOpen = rOpen === r.dataset.mk ? '' : r.dataset.mk; renderRekap(); };
+$('#rTable').onclick = e => { const r = e.target.closest('tr.m'); if (r) openLedger(r.dataset.mk); };
+
+/* ---------- MUTASI per bulan (gaya mobile banking) ---------- */
+// Semua gerakan uang dengan tanda +/− untuk dompet terpilih, berurutan, untuk menghitung saldo berjalan.
+function ledgerEntries() {
+  const inAcc = id => !rAcc || id === rAcc, E = [];
+  for (const t of S.tx) {
+    const base = { date: t.date, created: t.created || 0, ref: t, kind: 'tx' };
+    if (t.type === 'in' && inAcc(t.accountId)) E.push({ ...base, d: t.amount, flow: 'in' });
+    else if (t.type === 'out' && inAcc(t.accountId)) E.push({ ...base, d: -t.amount, flow: 'out' });
+    else if (t.type === 'tf') {
+      if (!rAcc) E.push({ ...base, d: 0, flow: 'tf' });                // antar dompet: total tidak berubah
+      else if (t.accountId === rAcc) E.push({ ...base, d: -t.amount, flow: 'out', tf: true });
+      else if (t.toAccountId === rAcc) E.push({ ...base, d: t.amount, flow: 'in', tf: true });
+    }
+  }
+  for (const v of S.saves) if (v.accountId && inAcc(v.accountId))
+    E.push({ date: v.date, created: v.created || 0, ref: v, kind: 'save', d: -v.amount, flow: v.amount > 0 ? 'out' : 'in' });
+  return E.sort((a, b) => a.date.localeCompare(b.date) || a.created - b.created);
+}
+function ledgerMonth(k) {
+  let bal = S.accounts.filter(a => !rAcc || a.id === rAcc).reduce((s, a) => s + (Number(a.initial) || 0), 0);
+  const rows = [];
+  for (const e of ledgerEntries()) {
+    const mk = ym(e.date);
+    if (mk > k) break;
+    if (mk < k) { bal += e.d; continue; }
+    if (!rows.length) rows.open = bal;
+    bal += e.d; rows.push({ ...e, bal });
+  }
+  if (rows.open == null) rows.open = bal;
+  rows.close = bal;
+  return rows;
+}
+function ledgerRow(e) {
+  let title, sub, ic, col, sign = e.d > 0 ? '+' : e.d < 0 ? '−' : '', amt = Math.abs(e.d) || e.ref.amount;
+  if (e.kind === 'save') {
+    const g = goalById(e.ref.goalId);
+    title = (e.ref.amount > 0 ? 'Setor tabungan ' : 'Tarik tabungan ') + (g ? g.name : '');
+    sub = [acc(e.ref.accountId)?.name, e.ref.note].filter(Boolean).join(' · ');
+    col = g?.color || '#12805a'; ic = gIcon(g?.icon, col);
+  } else if (e.ref.type === 'tf') {
+    const a = acc(e.ref.accountId)?.name || '?', b = acc(e.ref.toAccountId)?.name || '?';
+    title = e.tf ? (e.d > 0 ? 'Transfer masuk dari ' + a : 'Transfer keluar ke ' + b) : 'Transfer ' + a + ' → ' + b;
+    sub = e.ref.note || 'Antar dompet'; col = '#4f6fa8'; ic = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>';
+  } else {
+    const c = cat(e.ref.categoryId);
+    title = c ? c.name : 'Tanpa kategori';
+    sub = [!rAcc ? acc(e.ref.accountId)?.name : '', e.ref.note, S.settings.fileId && e.ref.by && e.ref.by !== me() && e.ref.byName ? 'oleh ' + e.ref.byName : ''].filter(Boolean).join(' · ');
+    col = c?.color || '#7d8a99'; ic = esc(title.slice(0, 1).toUpperCase());
+  }
+  const cls = e.flow === 'tf' ? 'tf' : e.d > 0 ? 'in' : 'out';
+  return `<div class="lg" ${e.kind === 'tx' ? `data-lt="${esc(e.ref.id)}"` : ''}>
+    <div class="ic" style="background:${esc(col)}1f;color:${esc(col)}">${ic}</div>
+    <div class="t"><b>${esc(title)}</b><small>${esc(sub || (e.d > 0 ? 'Pemasukan' : 'Pengeluaran'))}</small></div>
+    <div class="r"><span class="a ${cls} num">${sign}${esc(rp(amt))}</span><small class="num">Saldo ${esc(rp(e.bal))}</small></div></div>`;
+}
+let lgMonth = '', lgType = '';
+function openLedger(k, t) {
+  lgMonth = k; lgType = t ?? rType;
+  const rows = ledgerMonth(k);
+  const masuk = rows.filter(e => e.d > 0).reduce((s, e) => s + e.d, 0), keluar = -rows.filter(e => e.d < 0).reduce((s, e) => s + e.d, 0);
+  const shown = rows.filter(e => !lgType || (lgType === 'in' ? e.d > 0 : e.d < 0)).reverse();   // terbaru di atas
+  const groups = {}; shown.forEach(e => (groups[e.date] ||= []).push(e));
+  const accName = rAcc ? acc(rAcc)?.name : 'Semua dompet';
+  const m = rekapMonthCats(k);
+  openSheet(`<div class="lghead">
+      <button class="iconbtn" id="lgPrev" aria-label="Bulan sebelumnya">‹</button>
+      <div class="sp"><h3 id="shTitle">Mutasi ${esc(ymLabel(k))}</h3><div class="muted">${esc(accName)}</div></div>
+      <button class="iconbtn" id="lgNext" aria-label="Bulan berikutnya">›</button></div>
+    <div class="lgsum">
+      <div><small>Saldo awal</small><b class="num">${esc(rp(rows.open))}</b></div>
+      <div><small>Saldo akhir</small><b class="num">${esc(rp(rows.close))}</b></div>
+      <div class="in"><small>Uang masuk</small><b class="num">+${esc(rp(masuk))}</b></div>
+      <div class="out"><small>Uang keluar</small><b class="num">−${esc(rp(keluar))}</b></div>
+    </div>
+    <div class="pills" id="lgTabs" style="margin:12px 0 4px"><button data-lg="" class="${!lgType ? 'on' : ''}">Semua</button><button data-lg="in" class="${lgType === 'in' ? 'on' : ''}">Masuk</button><button data-lg="out" class="${lgType === 'out' ? 'on' : ''}">Keluar</button></div>
+    <div class="lglist stg">${shown.length ? Object.entries(groups).map(([d, es]) => `<div class="day"><span>${esc(dayLabel(d))}</span></div>` + es.map(ledgerRow).join('')).join('') : '<div class="empty">Tidak ada transaksi di bulan ini.</div>'}</div>
+    ${m ? `<details class="lgcat"><summary>Ringkasan per kategori</summary>${m}</details>` : ''}
+    <div class="row" style="margin-top:14px"><button class="btn" id="lgCsv">Export CSV</button><span class="sp"></span><button class="btn pri" id="cancel">Tutup</button></div>`);
+  sheet.classList.add('full');
+  stagger(sheet); flash(sheet, 'anim', 1200);
+  $('#cancel').onclick = closeSheet;
+  $('#lgPrev').onclick = () => openLedger(shiftMonth(k, -1), lgType);
+  $('#lgNext').onclick = () => openLedger(shiftMonth(k, 1), lgType);
+  $('#lgTabs').onclick = e => { const b = e.target.closest('[data-lg]'); if (b) openLedger(k, b.dataset.lg); };
+  sheet.querySelectorAll('[data-lt]').forEach(r => r.onclick = () => { const t = S.tx.find(x => x.id === r.dataset.lt); if (t) { sheet.classList.remove('full'); openTx(t); } });
+  $('#lgCsv').onclick = () => {
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const out = [['Tanggal', 'Keterangan', 'Dompet', 'Catatan', 'Masuk', 'Keluar', 'Saldo']].concat(rows.map(e => {
+      const r = e.ref, name = e.kind === 'save' ? (r.amount > 0 ? 'Setor tabungan ' : 'Tarik tabungan ') + (goalById(r.goalId)?.name || '') : r.type === 'tf' ? 'Transfer ' + (acc(r.accountId)?.name || '') + ' -> ' + (acc(r.toAccountId)?.name || '') : (cat(r.categoryId)?.name || '');
+      return [r.date, name, acc(r.accountId)?.name || '', r.note || '', e.d > 0 ? e.d : '', e.d < 0 ? -e.d : '', e.bal];
+    }));
+    out.splice(1, 0, ['', 'Saldo awal', '', '', '', '', rows.open]);
+    download(`mutasi-${k}${rAcc ? '-' + (acc(rAcc)?.name || '') : ''}.csv`, '\ufeff' + out.map(r => r.map(q).join(';')).join('\r\n'), 'text/csv');
+  };
+}
+function rekapMonthCats(k) {
+  const cin = {}, cout = {};
+  for (const t of S.tx) if (ym(t.date) === k && (!rAcc || t.accountId === rAcc)) {
+    if (t.type === 'in') cin[t.categoryId] = (cin[t.categoryId] || 0) + t.amount;
+    if (t.type === 'out') cout[t.categoryId] = (cout[t.categoryId] || 0) + t.amount;
+  }
+  const html = catBreak({ cin, cout });
+  return Object.keys(cin).length || Object.keys(cout).length ? html : '';
+}
 const rChart = $('#rChart');
 function drawRekap() {
   const W = rChart.clientWidth, H = rChart.clientHeight; if (!W) return;
@@ -559,8 +663,8 @@ function render() {
 
 /* ---------- sheet: transaksi ---------- */
 const sheet = $('#sheet'), scrim = $('#scrim');
-function openSheet(html) { sheet.innerHTML = html; sheet.scrollTop = 0; sheet.classList.add('on'); scrim.classList.add('on'); document.body.classList.add('sheet-open'); }
-function closeSheet() { sheet.classList.remove('on'); scrim.classList.remove('on'); document.body.classList.remove('sheet-open'); }
+function openSheet(html) { sheet.classList.remove('full'); sheet.innerHTML = html; sheet.scrollTop = 0; sheet.classList.add('on'); scrim.classList.add('on'); document.body.classList.add('sheet-open'); }
+function closeSheet() { sheet.classList.remove('on', 'full'); scrim.classList.remove('on'); document.body.classList.remove('sheet-open'); }
 scrim.onclick = closeSheet;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 const accOpts = sel => S.accounts.map(a => `<option value="${esc(a.id)}" ${a.id===sel?'selected':''}>${esc(a.name)}</option>`).join('');

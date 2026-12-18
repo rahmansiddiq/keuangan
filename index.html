@@ -186,7 +186,8 @@ input.search{width:100%;min-height:46px;border-radius:999px;border:1px solid var
 .mtab th{font-size:11px;color:var(--mute);font-weight:700;text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}
 .mtab th:first-child,.mtab td:first-child{text-align:left}
 .mtab td{padding:11px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.mtab tr.m{cursor:pointer}.mtab tr.m:hover td{background:var(--mint)}
+.mtab tr.m{cursor:pointer}
+.mtab tr.m td:first-child::after{content:'›';margin-left:6px;color:var(--mute);font-weight:700}.mtab tr.m:hover td{background:var(--mint)}
 .mtab tr.cur td:first-child{color:var(--pri);font-weight:700}
 .mtab tr.empty td{color:var(--mute)}
 .mtab tfoot td{font-weight:800;border-bottom:0}
@@ -207,7 +208,7 @@ input.search{width:100%;min-height:46px;border-radius:999px;border:1px solid var
   <div class="head"><h2 id="rChartTtl">Per bulan</h2><div class="keys" id="rKeys"></div></div>
   <div class="card" style="margin-top:0"><div class="fig tall"><svg id="rChart" aria-label="Grafik cash flow per bulan"></svg></div></div>
   <div class="head"><h2>Rekap bulanan</h2><button class="link" id="rCsv">Export CSV</button></div>
-  <p class="muted" style="margin:-4px 2px 8px">Ketuk bulan untuk melihat rincian kategori.</p>
+  <p class="muted" style="margin:-4px 2px 8px">Ketuk bulan untuk melihat mutasi per transaksi.</p>
   <div class="card" style="padding:4px 10px;overflow-x:auto"><table class="mtab" id="rTable"></table></div>
   <div id="rCats"></div>
 </section>
@@ -399,6 +400,25 @@ body.sheet-open .nav .fab span{transform:rotate(45deg)}
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--card);border-radius:26px 26px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));z-index:11;transform:translateY(105%);transition:transform .42s cubic-bezier(.2,1.1,.3,1);max-width:720px;margin:0 auto}
 .sheet::before{content:"";display:block;width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
 .sheet.on{transform:none}
+.sheet.full{height:92vh}
+.lghead{display:flex;align-items:center;gap:10px;text-align:center}
+.lghead h3{margin:0;font-size:18px}
+.lgsum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;background:linear-gradient(150deg,var(--g7),var(--g9));color:#fff;border-radius:18px;padding:14px}
+.lgsum div{background:#ffffff14;border-radius:12px;padding:8px 10px}
+.lgsum small{display:block;font-size:11px;opacity:.85}
+.lgsum b{font-size:15px;font-weight:800}
+.lgsum .in b{color:#b5f5d4}.lgsum .out b{color:#ffc9cc}
+.lg{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.lg[data-lt]{cursor:pointer}.lg[data-lt]:active{transform:scale(.985)}
+.lg .ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-weight:800;flex:none}
+.lg .ic svg{width:20px;height:20px}
+.lg .t{flex:1;overflow:hidden}.lg .t b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg .t small{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg .r{text-align:right;display:grid;gap:1px}
+.lg .r .a{font-weight:700;font-size:14px}.lg .r .a.out{color:var(--out)}
+.lg .r small{font-size:11px;color:var(--mute)}
+.lgcat{margin-top:12px}
+.sheet.anim .stg>*{animation:rise .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*35ms)}
 .sheet h3{margin:0 0 12px;font-size:18px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--bg);padding:4px;border-radius:999px}
 .seg button{min-height:40px;border:0;border-radius:999px;background:none;cursor:pointer;font-weight:600;font-size:13px;color:var(--mute)}
@@ -421,6 +441,6 @@ body.sheet-open .nav .fab span{transform:rotate(45deg)}
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastAct" hidden>Urungkan</button></div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
