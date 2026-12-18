@@ -29,6 +29,24 @@ body{background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",sys
 button,input,select,textarea{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ---- gerak: masuk halaman, kartu bertahap, tekan, grafik tumbuh ---- */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.9);opacity:0}60%{transform:scale(1.03);opacity:1}100%{transform:scale(1)}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes fillw{from{width:0}}
+@keyframes sweep{from{stroke-dasharray:0 100}}
+@keyframes ring{from{stroke-dashoffset:var(--c)}}
+@keyframes shine{0%{transform:translateX(-120%) skewX(-18deg)}100%{transform:translateX(260%) skewX(-18deg)}}
+@keyframes bounce{0%,100%{transform:none}40%{transform:translateY(-4px) scale(1.12)}}
+.view.enter{animation:rise .38s cubic-bezier(.2,.8,.2,1) both}
+.view.enter .stg>*{animation:rise .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*45ms + 60ms)}
+.anim .grow{transform-box:fill-box;transform-origin:50% 100%;animation:grow .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*45ms)}
+.anim .bar i,.anim .gbar i{animation:fillw .9s cubic-bezier(.2,.8,.2,1) both}
+.anim .seg-d{animation:sweep .9s cubic-bezier(.2,.8,.2,1) both}
+.anim .ringv{animation:ring 1.1s cubic-bezier(.2,.8,.2,1) both}
+.btn,.chip,.iconbtn,.quick button,.tx,.goal,.nav button{transition:transform .15s ease,background-color .2s,color .2s,box-shadow .2s}
+.btn:active,.chip:active,.iconbtn:active,.quick button:active,.goal:active{transform:scale(.96)}
+.tx:active{transform:scale(.985)}
 
 header.top{background:var(--bg);padding:calc(env(safe-area-inset-top) + 14px) 18px 10px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
 header.top .ttl{flex:1}
@@ -72,6 +90,7 @@ h2{font-size:17px;margin:24px 2px 10px;font-weight:700}
 .monthnav b{flex:1;text-align:center;font-size:14px}
 .iconbtn{width:38px;height:38px;border-radius:50%;border:0;background:var(--mint);color:var(--pri);cursor:pointer;font-size:20px;line-height:1}
 .hero{background:radial-gradient(120% 90% at 100% 0%,#1d9a6c 0%,transparent 55%),linear-gradient(150deg,var(--g7),var(--g9));color:#fff;border-radius:22px;padding:20px;margin-top:14px;position:relative;overflow:hidden;box-shadow:0 18px 34px -18px #0a3f2ccc}
+.hero::before{content:"";position:absolute;inset:0 auto 0 0;width:40%;background:linear-gradient(90deg,transparent,#ffffff22,transparent);animation:shine 2.4s .4s ease-in-out both;pointer-events:none}
 .hero::after{content:"";position:absolute;right:-38px;top:18px;width:150px;height:96px;border-radius:16px;background:linear-gradient(135deg,#ffffff2e,#ffffff08);border:1px solid #ffffff30;transform:rotate(-12deg)}
 .hero .lbl{font-size:13px;opacity:.85;position:relative;z-index:1}
 .hero .big{font-size:clamp(30px,9vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:4px 0 16px;position:relative;z-index:1}
@@ -102,21 +121,23 @@ h2{font-size:17px;margin:24px 2px 10px;font-weight:700}
 </style>
 <section class="view on" id="v-home">
   <div class="monthnav"><button class="iconbtn" data-m="-1" aria-label="Bulan sebelumnya">‹</button><b id="monthLbl"></b><button class="iconbtn" data-m="1" aria-label="Bulan berikutnya">›</button></div>
-  <div class="hero">
+  <div class="hero" id="hero">
     <div class="lbl">Total saldo semua dompet</div>
     <div class="big num" id="totBal">Rp0</div>
     <div class="two"><div class="in"><span class="lbl">Pemasukan</span><b class="num" id="mIn">Rp0</b></div><div class="out"><span class="lbl">Pengeluaran</span><b class="num" id="mOut">Rp0</b></div></div>
   </div>
-  <div class="quick">
+  <div class="quick stg">
     <button data-new="in"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v12M6 10l6 6 6-6M5 20h14"/></svg></span>Pemasukan</button>
     <button data-new="out"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V8M6 14l6-6 6 6M5 4h14"/></svg></span>Pengeluaran</button>
     <button data-new="tf"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></span>Transfer</button>
     <button data-go="bud"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 5"/></svg></span>Anggaran</button>
   </div>
+  <div class="head"><h2>Tabungan</h2><button class="link" data-go="goals">Lihat semua</button></div>
+  <div id="homeGoals" class="stg"></div>
   <div class="head"><h2>Arus kas 6 bulan</h2><div class="keys"><span><i style="background:var(--pri)"></i>Masuk</span><span><i style="background:var(--out)"></i>Keluar</span></div></div>
   <div class="card" style="margin-top:0"><div class="fig"><svg id="flow" aria-label="Arus kas 6 bulan"></svg></div></div>
   <h2>Dompet</h2>
-  <div class="acc" id="accList"></div>
+  <div class="acc stg" id="accList"></div>
   <h2>Pengeluaran per kategori</h2>
   <div class="card donut"><svg id="donut" width="150" height="150" viewBox="0 0 150 150"></svg><div class="leg" id="legend"></div></div>
   <div class="head"><h2>Transaksi terakhir</h2><button class="link" data-go="tx">Lihat semua</button></div>
@@ -142,7 +163,100 @@ input.search{width:100%;min-height:46px;border-radius:999px;border:1px solid var
   <div class="searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="search" id="q" type="search" placeholder="Cari catatan atau kategori" aria-label="Cari transaksi"></div>
   <input type="hidden" id="fType" value="">
   <div class="pills" id="fTabs" role="tablist" aria-label="Filter jenis"><button class="on" data-f="">Semua</button><button data-f="in">Pemasukan</button><button data-f="out">Pengeluaran</button><button data-f="tf">Transfer</button></div>
-  <div id="txList"></div>
+  <div id="txList" class="stg"></div>
+</section>
+
+<!-- ===================== REKAP CASH FLOW ===================== -->
+<style>
+.yearnav{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-top:6px}
+.yearnav b{flex:1;text-align:center;font-size:15px}
+.flab{font-size:12px;font-weight:700;color:var(--mute);margin:14px 2px 6px}
+.pills.wrap{flex-wrap:nowrap;scroll-snap-type:x proximity}
+.pills.wrap button{flex:none;padding:0 16px;scroll-snap-align:start}
+.sumgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.sumgrid .card{margin:0;padding:14px}
+.sumgrid small{display:block;color:var(--mute);font-size:12px;font-weight:600}
+.sumgrid b{display:block;font-size:clamp(16px,4.6vw,20px);font-weight:800;letter-spacing:-.01em;margin-top:2px}
+.sumgrid .card.wide{grid-column:1/-1}
+.sumgrid .card.net{grid-column:1/-1;background:linear-gradient(150deg,var(--g7),var(--g9));color:#fff;border:0}
+.sumgrid .card.net small{color:#ffffffcc}
+.sumgrid .card.net b{font-size:clamp(24px,7vw,30px)}
+.fig.tall{height:200px}
+.mtab{width:100%;border-collapse:collapse;font-size:13px}
+.mtab th{font-size:11px;color:var(--mute);font-weight:700;text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}
+.mtab th:first-child,.mtab td:first-child{text-align:left}
+.mtab td{padding:11px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mtab tr.m{cursor:pointer}.mtab tr.m:hover td{background:var(--mint)}
+.mtab tr.cur td:first-child{color:var(--pri);font-weight:700}
+.mtab tr.empty td{color:var(--mute)}
+.mtab tfoot td{font-weight:800;border-bottom:0}
+.mtab .pos{color:var(--in)}.mtab .neg{color:var(--out)}
+.mtab tr.det td{background:var(--bg);padding:6px 10px 12px;white-space:normal}
+.catrow{display:flex;gap:8px;align-items:center;font-size:12px;padding:3px 0}
+.catrow i{width:8px;height:8px;border-radius:50%;flex:none}.catrow span{flex:1}
+@media(max-width:420px){.mtab .hs{display:none}}
+</style>
+<section class="view" id="v-rekap">
+  <div class="pills" style="margin-top:6px"><button class="on" data-go="rekap">Cash flow</button><button data-go="bud">Anggaran</button></div>
+  <div class="yearnav"><button class="iconbtn" data-y="-1" aria-label="Tahun sebelumnya">‹</button><b id="yearLbl"></b><button class="iconbtn" data-y="1" aria-label="Tahun berikutnya">›</button></div>
+  <div class="flab">Jenis penyimpanan</div>
+  <div class="pills wrap" id="rAcc" role="tablist" aria-label="Filter dompet"></div>
+  <div class="flab">Jenis transaksi</div>
+  <div class="pills" id="rType" role="tablist" aria-label="Filter jenis"><button class="on" data-rt="">Semua</button><button data-rt="in">Pemasukan</button><button data-rt="out">Pengeluaran</button></div>
+  <div class="sumgrid stg" id="rSum"></div>
+  <div class="head"><h2 id="rChartTtl">Per bulan</h2><div class="keys" id="rKeys"></div></div>
+  <div class="card" style="margin-top:0"><div class="fig tall"><svg id="rChart" aria-label="Grafik cash flow per bulan"></svg></div></div>
+  <div class="head"><h2>Rekap bulanan</h2><button class="link" id="rCsv">Export CSV</button></div>
+  <p class="muted" style="margin:-4px 2px 8px">Ketuk bulan untuk melihat rincian kategori.</p>
+  <div class="card" style="padding:4px 10px;overflow-x:auto"><table class="mtab" id="rTable"></table></div>
+  <div id="rCats"></div>
+</section>
+
+<!-- ===================== TABUNGAN ===================== -->
+<style>
+.gsum{background:radial-gradient(120% 90% at 100% 0%,#1d9a6c 0%,transparent 55%),linear-gradient(150deg,var(--g7),var(--g9));color:#fff;border-radius:22px;padding:20px;margin-top:6px;box-shadow:0 18px 34px -18px #0a3f2ccc;position:relative;overflow:hidden}
+.gsum small{opacity:.85;font-size:13px}
+.gsum b{display:block;font-size:clamp(28px,8vw,36px);font-weight:800;letter-spacing:-.02em;margin:2px 0 4px}
+.gsum .muted2{opacity:.85;font-size:13px}
+.gbar{height:10px;border-radius:99px;background:#ffffff2e;overflow:hidden;margin-top:14px}
+.gbar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#b5f5d4,#fff)}
+.goals{display:grid;gap:12px;margin-top:12px}
+.goal{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:var(--shadow);display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center;cursor:pointer;position:relative}
+.goal .rw{position:relative;width:76px;height:76px}
+.goal .rw svg{width:76px;height:76px;transform:rotate(-90deg)}
+.goal .rw .gi{position:absolute;inset:0;display:grid;place-items:center}
+.goal .rw .gi svg{width:28px;height:28px;transform:none}
+.goal h3{margin:0;font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:52px}
+.goal .amt2{font-size:15px;font-weight:800;margin-top:2px}
+.goal .amt2 span{color:var(--mute);font-weight:600;font-size:13px}
+.goal .meta{color:var(--mute);font-size:12px;margin-top:4px}
+.goal .acts{grid-column:1/-1;display:flex;gap:8px}
+.goal .acts .btn{flex:1;min-height:40px}
+.goal .pct{position:absolute;top:14px;right:14px;font-size:12px;font-weight:800;padding:3px 9px;border-radius:99px;background:var(--mint);color:var(--pri)}
+.goal.done .pct{background:var(--pri);color:#fff}
+.gmini{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;margin:0 -2px}
+.gmini .goal{grid-template-columns:52px minmax(0,1fr);scroll-snap-align:start;padding:12px}
+.gmini .goal .rw,.gmini .goal .rw svg{width:52px;height:52px}
+.gmini .goal .rw .gi svg{width:20px;height:20px}
+.gmini .goal .acts{display:none}
+.gmini .goal h3{font-size:14px;padding-right:44px}.gmini .goal .amt2{font-size:14px}.gmini .goal .amt2 span{display:none}
+.gmini .goal .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gmini .goal .pct{top:10px;right:10px}
+.gempty{display:grid;justify-items:center;text-align:center;gap:8px;padding:26px 16px}
+.gempty svg{width:120px;height:90px}
+.icopick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.icopick button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.icopick button{aspect-ratio:1;border-radius:16px;border:2px solid var(--line);background:var(--bg);cursor:pointer;display:grid;place-items:center;font-size:10px;font-weight:600;color:var(--mute);gap:2px;padding:6px 0}
+.icopick button svg{width:24px;height:24px}
+.icopick button.on{border-color:var(--pri);background:var(--mint);color:var(--pri)}
+.hist{margin-top:10px}
+.hist .tx .ic svg{width:20px;height:20px}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+</style>
+<section class="view" id="v-goals">
+  <div class="gsum" id="gSum"></div>
+  <div class="goals stg" id="goalList"></div>
+  <div class="row" style="margin-top:14px"><button class="btn pri" id="addGoal">+ Target tabungan baru</button></div>
+  <div class="tip"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--pri);flex:none"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><div><b>Cara kerja setoran</b>Setoran yang diambil dari dompet mengurangi saldo dompet itu dan dihitung sebagai tabungan, bukan pengeluaran. Pilih "Tidak dipotong dari dompet" jika uangnya tetap di rekening yang sama dan Anda hanya ingin mencatatnya.</div></div>
 </section>
 
 <!-- ===================== ANGGARAN ===================== -->
@@ -162,6 +276,7 @@ input.search{width:100%;min-height:46px;border-radius:999px;border:1px solid var
 .tip b{display:block;color:var(--pri);font-size:14px}
 </style>
 <section class="view" id="v-bud">
+  <div class="pills" style="margin:6px 0 12px"><button data-go="rekap">Cash flow</button><button class="on" data-go="bud">Anggaran</button></div>
   <div class="budsum" id="budSum"></div>
   <div class="tip"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--pri);flex:none"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><div><b>Cara pakai</b>Isi batas per kategori. Bar berubah kuning di 80% dan merah bila terlampaui.</div></div>
   <h2>Batas per kategori</h2>
@@ -263,21 +378,25 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhe
 .nav button{background:none;border:0;min-height:62px;display:grid;place-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);cursor:pointer;padding:8px 0 6px}
 .nav button svg{width:22px;height:22px}
 .nav button.on{color:var(--pri)}
+.nav button.on svg{animation:bounce .45s ease}
+.nav .fab span{transition:transform .25s cubic-bezier(.3,1.6,.5,1),box-shadow .2s}
+.nav .fab:active span{transform:scale(.9) rotate(90deg)}
+body.sheet-open .nav .fab span{transform:rotate(45deg)}
 .nav .fab span{width:56px;height:56px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:30px;line-height:1;margin-top:-26px;box-shadow:0 10px 22px -6px #12805a99;border:4px solid var(--card)}
 </style>
 <nav class="nav">
   <button data-v="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Beranda</button>
   <button data-v="tx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Transaksi</button>
   <button class="fab" id="fab" aria-label="Tambah transaksi"><span>+</span></button>
-  <button data-v="bud"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 5"/></svg>Anggaran</button>
-  <button data-v="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg>Akun</button>
+  <button data-v="rekap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Rekap</button>
+  <button data-v="goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 9c1.5 0 2 1 2 2v2h-2l-1.5 3H16v2h-3v-2h-3v2H7v-2.5C5 14.5 4 12.5 4 11c0-3 3-5.5 7-5.5 1 0 2 .1 3 .5l3-2v3.5c.9.4 1.6 1 2 1.5z"/><circle cx="15.5" cy="10" r=".6" fill="currentColor"/></svg>Tabungan</button>
 </nav>
 
 <!-- ===================== SHEET (form) ===================== -->
 <style>
-.scrim{position:fixed;inset:0;background:#0a1a1399;z-index:10;display:none}
-.scrim.on{display:block}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--card);border-radius:26px 26px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));z-index:11;transform:translateY(105%);transition:transform .24s ease;max-width:720px;margin:0 auto}
+.scrim{position:fixed;inset:0;background:#0a1a1399;z-index:10;opacity:0;pointer-events:none;transition:opacity .25s ease;backdrop-filter:blur(2px)}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--card);border-radius:26px 26px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));z-index:11;transform:translateY(105%);transition:transform .42s cubic-bezier(.2,1.1,.3,1);max-width:720px;margin:0 auto}
 .sheet::before{content:"";display:block;width:40px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 12px}
 .sheet.on{transform:none}
 .sheet h3{margin:0 0 12px;font-size:18px}
@@ -293,11 +412,12 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhe
 .cats{display:flex;flex-wrap:wrap;gap:6px}
 .cats .chip.on{color:#fff}
 .two-f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#12211b;color:#fff;padding:12px 18px;border-radius:999px;z-index:20;display:none;align-items:center;gap:12px;max-width:92vw;font-size:14px;box-shadow:0 8px 24px #0005}
-.toast.on{display:flex}.toast button{background:none;border:0;color:var(--g3);font-weight:700;cursor:pointer;min-height:36px}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,14px);opacity:0;transition:transform .3s cubic-bezier(.2,1.2,.3,1),opacity .2s;background:#12211b;color:#fff;padding:12px 18px;border-radius:999px;z-index:20;display:flex;pointer-events:none;align-items:center;gap:12px;max-width:92vw;font-size:14px;box-shadow:0 8px 24px #0005}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}.toast button{background:none;border:0;color:var(--g3);font-weight:700;cursor:pointer;min-height:36px}
 </style>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"></div>
+<canvas id="confetti" hidden></canvas>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastAct" hidden>Urungkan</button></div>
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
